@@ -57,3 +57,9 @@ export const KONTAKT_NAV_ICON: NavIcon = icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 
 /** Mapp med bock: Ekonomisk förvaltning. */
 
 export const SYNPUNKTER_NAV_ICON: NavIcon = icon("M5 4.5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.5 4v-4H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z", "M8 8.5h8M8 11.5h5");
+
+/** Klocka: Stämpla in/ut (anställdas egen sida). */
+export const STAMPLA_NAV_ICON: NavIcon = icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7.5V12l3 2");
+
+/** Två personer med klocka: Personal & tid (admin). */
+export const PERSONAL_NAV_ICON: NavIcon = icon("M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11z", "M3 19.5c0-3 2.7-5 6-5s6 2 6 5", "M17.5 9.5a2.6 2.6 0 1 0 0-5.2", "M18.5 14.6c1.7.5 2.9 1.9 2.9 4.2");

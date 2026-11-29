@@ -37,7 +37,7 @@ import { useMyArenden } from "@/hooks/useMyArenden";
 import { TEKNIK_NAV_ICON } from "@/lib/teknik-config";
 import {
   EKONOMI_NAV_ICON, EKONOMI_OVERSIKT_NAV_ICON, BUDGET_NAV_ICON, UNDERHALL_NAV_ICON, HEMSIDA_NAV_ICON,
-  ANDRAHAND_NAV_ICON, PARKERING_NAV_ICON, TVATTSTUGA_NAV_ICON, SYNPUNKTER_NAV_ICON, ENTREPRENOR_NAV_ICON, KONTAKT_NAV_ICON,
+  ANDRAHAND_NAV_ICON, PARKERING_NAV_ICON, TVATTSTUGA_NAV_ICON, SYNPUNKTER_NAV_ICON, ENTREPRENOR_NAV_ICON, KONTAKT_NAV_ICON, STAMPLA_NAV_ICON, PERSONAL_NAV_ICON,
 } from "@/lib/nav-icons";
 import { PRESENTATION_NAV_ICON } from "@/lib/presentation-config";
 import { useWebchatBadge } from "@/hooks/useWebchatBadge";
@@ -101,6 +101,13 @@ const SECTIONS: NavSection[] = [
       { to: "/dokument", label: "Dokument", icon: File02Icon },
       { to: "/contacts", label: "Kontakter", icon: KONTAKT_NAV_ICON },
       { to: "/loggbok", label: "Loggbok", icon: BookOpen01Icon },
+    ],
+  },
+  {
+    label: "Personal",
+    items: [
+      { to: "/stampla", label: "Stämpla in/ut", icon: STAMPLA_NAV_ICON },
+      { to: "/personal", label: "Personal & tid", icon: PERSONAL_NAV_ICON },
     ],
   },
   {
