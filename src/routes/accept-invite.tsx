@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { LOGO_ON_DARK } from "@/lib/logo";
+import { homeForRole } from "@/lib/permissions";
 
 export const Route = createFileRoute("/accept-invite")({
   ssr: false,
@@ -26,8 +27,24 @@ function AcceptInvitePage() {
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) {
         setInvalid(true);
+        setReady(true);
+        return;
       }
-      setReady(true);
+      // Länken är engångs: den som redan skapat lösenord ska inte få välja om det,
+      // utan skickas vidare till sin startsida (och utan session: till inloggningen).
+      supabase
+        .from("profiles")
+        .select("role, password_set")
+        .eq("id", data.session.user.id)
+        .maybeSingle()
+        .then(({ data: prof }) => {
+          const p = prof as { role?: string | null; password_set?: boolean | null } | null;
+          if (p?.password_set === true) {
+            navigate({ to: homeForRole(p.role) as never });
+            return;
+          }
+          setReady(true);
+        });
     });
   }, []);
 
@@ -51,9 +68,16 @@ function AcceptInvitePage() {
     }
     if (userData.user) {
       await supabase.from("profiles").update({ password_set: true }).eq("id", userData.user.id);
+      // Mejla en länk tillbaka till inloggningen. Misslyckas det får det aldrig stoppa kontot.
+      supabase.functions.invoke("konto-klart").catch(() => {});
     }
     setSubmitting(false);
-    navigate({ to: "/start" });
+    let dest = "/start";
+    if (userData.user) {
+      const { data: prof } = await supabase.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+      if ((prof as { role?: string } | null)?.role === "anstalld") dest = "/stampla";
+    }
+    navigate({ to: dest as never });
   };
 
   return (
