@@ -11,7 +11,7 @@
     {{ .Data.full_name }}  — from invite-user: `data: { full_name }`
     {{ .Data.role }}       — from invite-user: `data: { role }` (admin / medarbetare / styrelse / entreprenor / anstalld)
 
-  Logo: https://app.bayt.se/assets/bayt-logo.png (white version, lives in public/assets — don't rename it).
+  Logo: https://app.bayt.se/assets/bayt-logo-green.png (dark-green version, lives in public/assets — don't rename it).
   Table-based + inline-styled on purpose: Outlook/Gmail strip <style> and ignore flexbox/grid.
 -->
 <!DOCTYPE html>
@@ -21,33 +21,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Välkommen till BAYT</title>
 </head>
-<body style="margin:0; padding:0; background-color:#EAF3E6; font-family: Inter, Arial, Helvetica, sans-serif;">
+<body style="margin:0; padding:0; background-color:#E9DFCB; font-family: Inter, Arial, Helvetica, sans-serif;">
   <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">
     Välkommen! Skapa ditt konto på en minut — klicka på knappen i mejlet.
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#EAF3E6; padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#E9DFCB; padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px; width:100%; background-color:#ffffff; border-radius:18px; overflow:hidden; border:1px solid #D5E6CE;">
+        <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px; width:100%; background-color:#FBF8F1; border-radius:20px; overflow:hidden; border:1px solid #DDD1B8;">
 
           <!-- Header with logo -->
           <tr>
-            <td align="center" style="background-color:#0D2B1E; background-image:linear-gradient(135deg,#0D2B1E 0%,#1C5A34 100%); padding:40px 24px 34px 24px;">
-              <img src="https://app.bayt.se/assets/bayt-logo.png" alt="BAYT" width="150" style="display:block; width:150px; max-width:150px; height:auto; border:0;" />
-              <p style="margin:16px 0 0 0; font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:#A9DDA0; font-weight:600;">
+            <td align="center" style="background-color:#F0E8D8; padding:44px 24px 30px 24px;">
+              <img src="https://app.bayt.se/assets/bayt-logo-green.png" alt="BAYT" width="150" style="display:block; width:150px; max-width:150px; height:auto; border:0;" />
+              <p style="margin:16px 0 0 0; font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:#4F7A3A; font-weight:600;">
                 Välkommen ombord
               </p>
             </td>
           </tr>
           <tr>
-            <td style="height:5px; background-color:#5CB84A; background-image:linear-gradient(90deg,#5CB84A 0%,#F2C94C 100%); line-height:5px; font-size:0;">&nbsp;</td>
+            <td style="height:5px; background-color:#7ED348; background-image:linear-gradient(90deg,#7ED348 0%,#1E4D2B 100%); line-height:5px; font-size:0;">&nbsp;</td>
           </tr>
 
           <!-- Greeting -->
           <tr>
             <td style="padding:36px 36px 4px 36px;">
-              <p style="margin:0; font-family: 'Outfit', Arial, Helvetica, sans-serif; font-size:26px; line-height:1.25; font-weight:700; color:#0D2B1E;">
+              <p style="margin:0; font-family: 'Outfit', Arial, Helvetica, sans-serif; font-size:26px; line-height:1.25; font-weight:700; color:#1E4D2B;">
                 Hej{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }}! 👋
               </p>
               <p style="margin:14px 0 0 0; font-size:16px; line-height:1.65; color:#374151;">
@@ -69,10 +69,10 @@
             <td align="center" style="padding:28px 36px 8px 36px;">
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td align="center" style="border-radius:999px; background-color:#3D8A30; background-image:linear-gradient(135deg,#4CA83C 0%,#2F7A3A 100%);">
+                  <td align="center" style="border-radius:999px; background-color:#1E4D2B; background-image:linear-gradient(135deg,#2A6A3A 0%,#1E4D2B 100%);">
                     <a href="{{ .ConfirmationURL }}"
                        style="display:inline-block; padding:17px 44px; font-family: Inter, Arial, Helvetica, sans-serif; font-size:17px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:999px;">
-                      Skapa mitt konto &rarr;
+                      Skapa mitt konto <span style="color:#7ED348;">&rarr;</span>
                     </a>
                   </td>
                 </tr>
@@ -83,13 +83,13 @@
           <!-- Steps -->
           <tr>
             <td style="padding:28px 36px 0 36px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F3F9F0; border-radius:14px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F0E8D8; border-radius:14px;">
                 <tr>
                   <td style="padding:18px 20px;">
-                    <p style="margin:0 0 10px 0; font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#3D8A30;">Så här gör du</p>
-                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#5CB84A; color:#ffffff; font-weight:700; font-size:13px;">1</span>&nbsp; Tryck på knappen ovan</p>
-                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#F2C94C; color:#0D2B1E; font-weight:700; font-size:13px;">2</span>&nbsp; Välj ett lösenord</p>
-                    <p style="margin:0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#0D2B1E; color:#ffffff; font-weight:700; font-size:13px;">3</span>&nbsp; Klart — du är inne!</p>
+                    <p style="margin:0 0 10px 0; font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#3D7A2C;">Så här gör du</p>
+                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#7ED348; color:#1E4D2B; font-weight:700; font-size:13px;">1</span>&nbsp; Tryck på knappen ovan</p>
+                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#FBF8F1; color:#1E4D2B; border:1px solid #1E4D2B; font-weight:700; font-size:13px;">2</span>&nbsp; Välj ett lösenord</p>
+                    <p style="margin:0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#1E4D2B; color:#ffffff; font-weight:700; font-size:13px;">3</span>&nbsp; Klart — du är inne!</p>
                   </td>
                 </tr>
               </table>
@@ -101,14 +101,14 @@
             <td style="padding:22px 36px 0 36px;">
               <p style="margin:0; font-size:12px; line-height:1.6; color:#9CA3AF;">
                 Fungerar inte knappen? Kopiera länken och klistra in den i webbläsaren:<br />
-                <a href="{{ .ConfirmationURL }}" style="color:#3D8A30; word-break:break-all;">{{ .ConfirmationURL }}</a>
+                <a href="{{ .ConfirmationURL }}" style="color:#2F6B2A; word-break:break-all;">{{ .ConfirmationURL }}</a>
               </p>
             </td>
           </tr>
 
           <tr>
             <td style="padding:26px 36px 0 36px;">
-              <div style="height:1px; background-color:#E3EBDF; line-height:1px; font-size:0;">&nbsp;</div>
+              <div style="height:1px; background-color:#E3D9C2; line-height:1px; font-size:0;">&nbsp;</div>
             </td>
           </tr>
 
@@ -124,7 +124,7 @@
 
         </table>
 
-        <p style="margin:20px 0 0 0; font-size:12px; color:#7C8B7A;">
+        <p style="margin:20px 0 0 0; font-size:12px; color:#8A7F66;">
           © BAYT
         </p>
       </td>
