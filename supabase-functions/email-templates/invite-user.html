@@ -3,78 +3,93 @@
   ============================================================================
   NOT deployed automatically. Paste this into:
     Supabase Dashboard → Authentication → Emails → Invite user → Message body
-  (and set the Subject heading field to something like:
-    "Du är inbjuden till BAYT")
+  (and set the Subject heading field to: "Välkommen till BAYT — skapa ditt konto")
 
-  Uses Supabase's Go-template variables:
+  Go-template variables:
     {{ .ConfirmationURL }} — required, the accept-invite link
     {{ .Email }}           — invited address, used in the footer
-    {{ .Data.full_name }}  — optional, from invite-user.ts's `data: { full_name }`
-    {{ .Data.role }}       — optional, from invite-user.ts's `data: { role }`
-  Data.* fields render empty if unset — safe to leave in.
+    {{ .Data.full_name }}  — from invite-user: `data: { full_name }`
+    {{ .Data.role }}       — from invite-user: `data: { role }` (admin / medarbetare / styrelse / entreprenor / anstalld)
 
-  Kept table-based + inline-styled on purpose: Outlook/Gmail strip <style>
-  blocks and ignore flexbox/grid, so this intentionally does NOT match the
-  app's usual inline-style-object convention.
+  Logo: https://app.bayt.se/assets/bayt-logo-green.png (dark-green version, lives in public/assets — don't rename it).
+  Table-based + inline-styled on purpose: Outlook/Gmail strip <style> and ignore flexbox/grid.
 -->
 <!DOCTYPE html>
 <html lang="sv">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Du är inbjuden till BAYT</title>
+<title>Välkommen till BAYT</title>
 </head>
-<body style="margin:0; padding:0; background-color:#F3F4F1; font-family: Inter, Arial, Helvetica, sans-serif;">
-  <!-- Preheader (hidden preview text in inbox list) -->
+<body style="margin:0; padding:0; background-color:#E9DFCB; font-family: Inter, Arial, Helvetica, sans-serif;">
   <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">
-    Du är inbjuden att gå med i BAYT. Klicka på länken i mejlet för att skapa ditt konto.
+    Välkommen! Skapa ditt konto på en minut — klicka på knappen i mejlet.
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F3F4F1; padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#E9DFCB; padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px; width:100%; background-color:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #E5E7EB;">
+        <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px; width:100%; background-color:#FBF8F1; border-radius:20px; overflow:hidden; border:1px solid #DDD1B8;">
 
-          <!-- Header -->
+          <!-- Header with logo -->
           <tr>
-            <td align="center" style="background-color:#0D2B1E; padding:32px 24px;">
-              <span style="font-family: 'Outfit', Arial, Helvetica, sans-serif; font-size:26px; font-weight:700; letter-spacing:0.5px; color:#ffffff;">
-                BAYT
-              </span>
+            <td align="center" style="background-color:#F0E8D8; padding:44px 24px 30px 24px;">
+              <img src="https://app.bayt.se/assets/bayt-logo-green.png" alt="BAYT" width="150" style="display:block; width:150px; max-width:150px; height:auto; border:0;" />
+              <p style="margin:16px 0 0 0; font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:#4F7A3A; font-weight:600;">
+                Välkommen ombord
+              </p>
             </td>
           </tr>
-
-          <!-- Accent bar -->
           <tr>
-            <td style="height:4px; background-color:#5CB84A; line-height:4px; font-size:0;">&nbsp;</td>
+            <td style="height:5px; background-color:#7ED348; background-image:linear-gradient(90deg,#7ED348 0%,#1E4D2B 100%); line-height:5px; font-size:0;">&nbsp;</td>
           </tr>
 
-          <!-- Body -->
+          <!-- Greeting -->
           <tr>
-            <td style="padding:36px 32px 8px 32px;">
-              <p style="margin:0 0 4px 0; font-family: 'Outfit', Arial, Helvetica, sans-serif; font-size:20px; font-weight:600; color:#0D2B1E;">
-                Du är inbjuden till BAYT
+            <td style="padding:36px 36px 4px 36px;">
+              <p style="margin:0; font-family: 'Outfit', Arial, Helvetica, sans-serif; font-size:26px; line-height:1.25; font-weight:700; color:#1E4D2B;">
+                Hej{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }}! 👋
               </p>
-              <p style="margin:16px 0 0 0; font-size:15px; line-height:1.6; color:#374151;">
-                Hej{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},
-              </p>
-              <p style="margin:12px 0 0 0; font-size:15px; line-height:1.6; color:#374151;">
-                Du har blivit inbjuden att skapa ett konto i BAYT{{ if .Data.role }} som <strong>{{ .Data.role }}</strong>{{ end }} — plattformen för förvaltning av din bostadsrättsförening.
-                Klicka på knappen nedan för att sätta ditt lösenord och komma igång.
+              <p style="margin:14px 0 0 0; font-size:16px; line-height:1.65; color:#374151;">
+                {{ if eq .Data.role "anstalld" }}
+                  Du har fått ett konto i BAYT där du <strong>stämplar in och ut</strong> när du arbetar och ser ditt schema. Det tar bara en minut att komma igång.
+                {{ else if eq .Data.role "entreprenor" }}
+                  Du har blivit inbjuden till BAYT, där du ser och hanterar de ärenden som är tilldelade dig. Det tar bara en minut att komma igång.
+                {{ else if eq .Data.role "styrelse" }}
+                  Du har blivit inbjuden till BAYT, där styrelsen följer vad som händer i föreningen. Det tar bara en minut att komma igång.
+                {{ else }}
+                  Du har blivit inbjuden till BAYT — plattformen för förvaltning av bostadsrättsföreningar. Det tar bara en minut att komma igång.
+                {{ end }}
               </p>
             </td>
           </tr>
 
           <!-- CTA -->
           <tr>
-            <td align="center" style="padding:28px 32px 8px 32px;">
+            <td align="center" style="padding:28px 36px 8px 36px;">
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td align="center" style="border-radius:8px; background-color:#3D8A30;">
+                  <td align="center" style="border-radius:999px; background-color:#1E4D2B; background-image:linear-gradient(135deg,#2A6A3A 0%,#1E4D2B 100%);">
                     <a href="{{ .ConfirmationURL }}"
-                       style="display:inline-block; padding:14px 32px; font-family: Inter, Arial, Helvetica, sans-serif; font-size:15px; font-weight:600; color:#ffffff; text-decoration:none; border-radius:8px;">
-                      Skapa konto
+                       style="display:inline-block; padding:17px 44px; font-family: Inter, Arial, Helvetica, sans-serif; font-size:17px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:999px;">
+                      Skapa mitt konto <span style="color:#7ED348;">&rarr;</span>
                     </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Steps -->
+          <tr>
+            <td style="padding:28px 36px 0 36px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F0E8D8; border-radius:14px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <p style="margin:0 0 10px 0; font-size:13px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#3D7A2C;">Så här gör du</p>
+                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#7ED348; color:#1E4D2B; font-weight:700; font-size:13px;">1</span>&nbsp; Tryck på knappen ovan</p>
+                    <p style="margin:0 0 8px 0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#FBF8F1; color:#1E4D2B; border:1px solid #1E4D2B; font-weight:700; font-size:13px;">2</span>&nbsp; Välj ett lösenord</p>
+                    <p style="margin:0; font-size:15px; line-height:1.5; color:#1F2937;"><span style="display:inline-block; width:24px; height:24px; line-height:24px; text-align:center; border-radius:50%; background-color:#1E4D2B; color:#ffffff; font-weight:700; font-size:13px;">3</span>&nbsp; Klart — du är inne!</p>
                   </td>
                 </tr>
               </table>
@@ -83,34 +98,33 @@
 
           <!-- Fallback link -->
           <tr>
-            <td style="padding:20px 32px 0 32px;">
+            <td style="padding:22px 36px 0 36px;">
               <p style="margin:0; font-size:12px; line-height:1.6; color:#9CA3AF;">
-                Fungerar inte knappen? Kopiera och klistra in denna länk i din webbläsare:<br />
-                <a href="{{ .ConfirmationURL }}" style="color:#3D8A30; word-break:break-all;">{{ .ConfirmationURL }}</a>
+                Fungerar inte knappen? Kopiera länken och klistra in den i webbläsaren:<br />
+                <a href="{{ .ConfirmationURL }}" style="color:#2F6B2A; word-break:break-all;">{{ .ConfirmationURL }}</a>
               </p>
             </td>
           </tr>
 
-          <!-- Divider -->
           <tr>
-            <td style="padding:28px 32px 0 32px;">
-              <div style="height:1px; background-color:#E9EBE9; line-height:1px; font-size:0;">&nbsp;</div>
+            <td style="padding:26px 36px 0 36px;">
+              <div style="height:1px; background-color:#E3D9C2; line-height:1px; font-size:0;">&nbsp;</div>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="padding:20px 32px 32px 32px;">
+            <td style="padding:18px 36px 30px 36px;">
               <p style="margin:0; font-size:12px; line-height:1.6; color:#9CA3AF;">
-                Det här mejlet skickades till {{ .Email }} eftersom någon bjöd in dig till BAYT.
-                Om du inte förväntade dig det kan du ignorera det här mejlet.
+                Mejlet skickades till {{ .Email }} eftersom någon bjöd in dig till BAYT.
+                Väntade du dig inte det kan du bara ignorera mejlet.
               </p>
             </td>
           </tr>
 
         </table>
 
-        <p style="margin:20px 0 0 0; font-size:12px; color:#9CA3AF;">
+        <p style="margin:20px 0 0 0; font-size:12px; color:#8A7F66;">
           © BAYT
         </p>
       </td>
