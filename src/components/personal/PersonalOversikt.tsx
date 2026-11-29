@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { type Employee, type Shift, type TimeEntry, dateTime, dayLabel, fmtDur, hm, minutesBetween } from "@/lib/personal";
 import { Chip, P, btn, card, h2 } from "./ui";
+import { PersonalIdag } from "./PersonalIdag";
 
 /** Vem är instämplad nu, vad väntar på godkännande och vad som behöver rättas. Allt hämtas för de senaste 14 dagarna. */
 export function PersonalOversikt({ employees }: { employees: Employee[] }) {
@@ -60,16 +61,7 @@ export function PersonalOversikt({ employees }: { employees: Employee[] }) {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <div style={card}>
-        <h3 style={h2}>Instämplade just nu ({inNow.length})</h3>
-        {inNow.length === 0 ? <div style={{ color: P.muted, fontSize: 14 }}>Ingen är instämplad.</div> : inNow.map((e) => (
-          <Row key={e.id}>
-            <span><strong>{name(e.employee_id)}</strong> <span style={{ color: P.muted }}>sedan {hm(e.clock_in)} · {fmtDur(minutesBetween(e.clock_in, new Date(now).toISOString()))}</span></span>
-            {forgotten.includes(e) && <Chip bg={P.redBg} fg={P.red}>Över 14 h — glömd utcheckning?</Chip>}
-          </Row>
-        ))}
-      </div>
-
+      <PersonalIdag employees={employees} />
       <div style={card}>
         <h3 style={h2}>Övertid att ta ställning till ({pending.length})</h3>
         {pending.length === 0 ? <div style={{ color: P.muted, fontSize: 14 }}>Inget väntar.</div> : pending.map((e) => (
@@ -90,6 +82,7 @@ export function PersonalOversikt({ employees }: { employees: Employee[] }) {
         <h3 style={h2}>Behöver kollas</h3>
         {missed.length === 0 && late.length === 0 && forgotten.length === 0 ? <div style={{ color: P.muted, fontSize: 14 }}>Inget avviker de senaste 14 dagarna.</div> : (
           <>
+            {forgotten.map((e) => <Row key={e.id}><span><strong>{name(e.employee_id)}</strong> · incheckad {dateTime(e.clock_in)}</span><Chip bg={P.redBg} fg={P.red}>Över 14 h — glömd utcheckning?</Chip></Row>)}
             {missed.map((s) => <Row key={s.id}><span><strong>{name(s.employee_id)}</strong> · {dayLabel(s.starts_at)} {hm(s.starts_at)}–{hm(s.ends_at)}</span><Chip bg={P.redBg} fg={P.red}>Ingen incheckning</Chip></Row>)}
             {late.map((e) => <Row key={e.id}><span><strong>{name(e.employee_id)}</strong> · {dateTime(e.clock_in)}</span><Chip bg={P.amberBg} fg={P.amber}>Incheckad efter passets start</Chip></Row>)}
           </>
