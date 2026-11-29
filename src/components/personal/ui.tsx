@@ -39,3 +39,11 @@ export function Notice({ children, tone = "amber" }: { children: ReactNode; tone
 export function Chip({ children, bg = "#F3F4F6", fg = "#374151" }: { children: ReactNode; bg?: string; fg?: string }) {
   return <span style={{ display: "inline-block", background: bg, color: fg, borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{children}</span>;
 }
+
+/** Profilbild med initialer som reserv. */
+export function PersonAvatar({ url, name, size = 36 }: { url?: string | null; name: string; size?: number }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+  const base: CSSProperties = { width: size, height: size, borderRadius: "50%", flexShrink: 0, display: "block" };
+  if (url) return <img src={url} alt="" style={{ ...base, objectFit: "cover" }} />;
+  return <div style={{ ...base, background: P.accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: size * 0.4 }}>{initials || "?"}</div>;
+}
