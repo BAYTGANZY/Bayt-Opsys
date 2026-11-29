@@ -58,3 +58,7 @@ verify_jwt = true
 # med service role inuti funktionen.
 [functions.submit-synpunkt]
 verify_jwt = true
+
+# Anropas av den som just skapat sitt lösenord; mottagaren är alltid inloggningens egen adress.
+[functions.konto-klart]
+verify_jwt = true
