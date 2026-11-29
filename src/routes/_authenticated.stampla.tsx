@@ -209,6 +209,7 @@ function StamplaPage() {
           <div style={{ fontFamily: "Outfit, sans-serif", fontSize: 34, fontWeight: 700, color: C.ink, lineHeight: 1.1 }}>{hm(new Date(now))}</div>
         </div>
         <button type="button" onClick={() => setShowLook((v) => !v)} style={{ height: 38, padding: "0 14px", borderRadius: 999, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Utseende</button>
+        {profile?.role === "anstalld" && <button type="button" onClick={() => { void supabase.auth.signOut().then(() => { window.location.href = "/login"; }); }} style={{ height: 38, padding: "0 14px", borderRadius: 999, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Logga ut</button>}
       </div>
       {showLook && (
         <div style={{ ...cardS(), marginBottom: 14 }}>

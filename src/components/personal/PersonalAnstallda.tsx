@@ -24,7 +24,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
     if (!(await confirmDialog({ title: "Bjud in till appen?", message: `Ett mejl med länk för att skapa konto skickas till ${email}.`, confirmLabel: "Skicka inbjudan" }))) return;
     setInviting(true);
     try {
-      const { error } = await supabase.functions.invoke("invite-user", { body: { email, role: "medarbetare", full_name: f.full_name || undefined } });
+      const { error } = await supabase.functions.invoke("invite-user", { body: { email, role: "anstalld", full_name: f.full_name || undefined } });
       if (error) {
         let msg = "Något gick fel";
         try { msg = (await (error as unknown as { context: Response }).context.json())?.error ?? msg; } catch { msg = error.message || msg; }

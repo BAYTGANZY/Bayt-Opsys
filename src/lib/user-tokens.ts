@@ -3,6 +3,7 @@ export const ROLE_LABEL: Record<string, string> = {
   medarbetare: "Medarbetare",
   styrelse: "Styrelse",
   entreprenor: "Entreprenör",
+  anstalld: "Anställd (bara stämpling)",
 };
 
 export const ROLE_BADGE: Record<string, { bg: string; color: string }> = {
@@ -10,4 +11,5 @@ export const ROLE_BADGE: Record<string, { bg: string; color: string }> = {
   medarbetare: { bg: "#DDEBFA", color: "#1F4E8C" },
   styrelse: { bg: "#e8f0d8", color: "#2E6B24" },
   entreprenor: { bg: "#ebebeb", color: "#555555" },
+  anstalld: { bg: "#FCEFD0", color: "#9A5B0B" },
 };
