@@ -7,6 +7,7 @@
  *    The matching DB policies are additive and have no DELETE (medarbetare-roll.sql).
  *  - /personal (personalregister, schema, tidrapporter) is admin-only: personnummer and pay live there. Anställda clock
  *    in and out on /stampla, which admin and medarbetare can open (styrelse/entreprenör are not in their route lists).
+ *  - anstalld: bara /stampla (stämpling). Ingen meny, inget annat. Skapas via "Bjud in till appen" under Personal.
  *  - styrelse: read-only on their own buildings (see STYRELSE_ROUTES).
  *  - entreprenor: only what relates to errands assigned to them.
  *
@@ -25,7 +26,7 @@
  * entreprenörer that admin has granted access per plan (maintenance_plan_access).
  * The real filtering is done by the maintenance_* RLS policies.
  */
-export type Role = "admin" | "medarbetare" | "styrelse" | "entreprenor";
+export type Role = "admin" | "medarbetare" | "styrelse" | "entreprenor" | "anstalld";
 
 // NOTE: `/properties` must be included wherever `/fastigheter` is — the building
 // cards link into `/properties/$id/<section>` for every per-building sub-page.
@@ -82,6 +83,7 @@ export const HOME_FOR_ROLE: Record<string, string> = {
   medarbetare: "/styrelse",
   styrelse: "/styrelse",
   entreprenor: "/mina-uppdrag",
+  anstalld: "/stampla",
 };
 
 export function homeForRole(role: string | null | undefined): string {
@@ -102,6 +104,9 @@ const MEDARBETARE_DENIED = [
 
 export function canAccess(role: string | null | undefined, to: string): boolean {
   if (role === "admin") return true;
+
+  // anstalld: ett konto som BARA stämplar in och ut. Inget annat i plattformen är öppet.
+  if (role === "anstalld") return to === "/stampla" || to.startsWith("/stampla/");
 
   if (role === "medarbetare") {
     if (MEDARBETARE_DENIED.some((d) => to === d || to.startsWith(d + "/"))) return false;

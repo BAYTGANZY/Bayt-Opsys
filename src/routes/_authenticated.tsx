@@ -1,5 +1,5 @@
 import { BaytLoading } from "@/components/BaytMark";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated")({
     if (profile?.password_set === false) {
       throw redirect({ to: "/accept-invite" });
     }
-    if (!profile?.role || !["admin", "styrelse", "entreprenor"].includes(profile.role)) {
+    if (!profile?.role || !["admin", "medarbetare", "styrelse", "entreprenor", "anstalld"].includes(profile.role)) {
       await supabase.auth.signOut();
       throw redirect({ to: "/login", search: { error: "Åtkomst nekad." } });
     }
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { loading, session } = useAuth();
+  const { loading, session, profile } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -54,6 +54,9 @@ function AuthenticatedLayout() {
   }, [loading, session, navigate]);
 
   if (loading) return <BaytLoading />;
+
+  // Anställda ser ingen plattform — bara stämplingssidan, utan meny och utan notiser.
+  if (profile?.role === "anstalld") return <Outlet />;
 
   return (
     <NotificationsProvider>

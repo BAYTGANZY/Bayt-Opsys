@@ -167,7 +167,7 @@ type ProfileRow = {
   created_at: string;
 };
 
-const ROLES = ["admin", "medarbetare", "styrelse", "entreprenor"];
+const ROLES = ["admin", "medarbetare", "styrelse", "entreprenor", "anstalld"];
 
 // Användarlistan låg fast på skapad fallande. Namn och Skapad delar en grupp —
 // exakt en av dem ordnar listan åt gången — och rollfiltret kombineras fritt
