@@ -15,6 +15,28 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
   const [sel, setSel] = useState<string | "ny" | null>(null);
   const [f, setF] = useState<Partial<Employee>>({});
   const [showInactive, setShowInactive] = useState(false);
+  const [inviting, setInviting] = useState(false);
+
+  // Skickar en inbjudan till appen (medarbetare) till den anställdas e-post. Samma funktion som Inställningar → Användare.
+  const invite = async () => {
+    const email = (f.email ?? "").trim();
+    if (!email) { toast.error("Fyll i e-postadress först och spara."); return; }
+    if (!(await confirmDialog({ title: "Bjud in till appen?", message: `Ett mejl med länk för att skapa konto skickas till ${email}.`, confirmLabel: "Skicka inbjudan" }))) return;
+    setInviting(true);
+    try {
+      const { error } = await supabase.functions.invoke("invite-user", { body: { email, role: "medarbetare", full_name: f.full_name || undefined } });
+      if (error) {
+        let msg = "Något gick fel";
+        try { msg = (await (error as unknown as { context: Response }).context.json())?.error ?? msg; } catch { msg = error.message || msg; }
+        throw new Error(msg);
+      }
+      toast.success(`Inbjudan skickad till ${email}.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setInviting(false);
+    }
+  };
 
   const profilesQ = useQuery({
     queryKey: ["personal", "profiles"],
@@ -154,6 +176,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" style={btn("primary")} disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar …" : "Spara"}</button>
+            {sel !== "ny" && !f.profile_id && <button type="button" style={btn()} disabled={inviting} onClick={invite}>{inviting ? "Skickar …" : "Bjud in till appen"}</button>}
             {sel !== "ny" && <button type="button" style={btn()} onClick={() => { if (!printContract(f as Employee, company)) toast.error("Webbläsaren blockerade utskriftsfönstret. Tillåt popup-fönster för sidan."); }}>Skriv ut anställningsavtal</button>}
             {sel !== "ny" && (
               <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13.5, color: P.muted }}>
