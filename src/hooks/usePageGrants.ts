@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 
 /** Sidor som aldrig kan stängas av — annars kan en användare låsas ute. */
-export const ALWAYS_ALLOWED = ["/styrelse", "/mina-uppdrag", "/chatt", "/installningar"];
+export const ALWAYS_ALLOWED = ["/styrelse", "/mina-uppdrag", "/chatt", "/installningar", "/stampla"];
 
 /**
  * Vilka sidor admin har släppt in den här användaren på (tabellen user_page_access).

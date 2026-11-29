@@ -5,6 +5,8 @@
  *  - medarbetare (anställd): sees and edits everything admin does, in all buildings,
  *    but never deletes, has no ekonomi and no user management (MEDARBETARE_DENIED).
  *    The matching DB policies are additive and have no DELETE (medarbetare-roll.sql).
+ *  - /personal (personalregister, schema, tidrapporter) is admin-only: personnummer and pay live there. Anställda clock
+ *    in and out on /stampla, which admin and medarbetare can open (styrelse/entreprenör are not in their route lists).
  *  - styrelse: read-only on their own buildings (see STYRELSE_ROUTES).
  *  - entreprenor: only what relates to errands assigned to them.
  *
@@ -92,6 +94,7 @@ const MEDARBETARE_DENIED = [
   "/ekonomi-oversikt",
   "/ekonomi-budget",
   "/entreprenorer",
+  "/personal",
   "/hemsidechatt",
   "/properties/new",
   "/fastigheter/new",
