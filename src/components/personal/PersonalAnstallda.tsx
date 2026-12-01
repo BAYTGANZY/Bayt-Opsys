@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import { type Company, type Employee, EMPLOYMENT_TYPES, employmentLabel, longDate, missingForContract, ymd } from "@/lib/personal";
 import { printContract } from "@/lib/personal-print";
+import { AnstalldMeddelande } from "./AnstalldMeddelande";
 import { Chip, Field, Notice, P, btn, card, grid, inp } from "./ui";
 
 const blank = (): Partial<Employee> => ({ full_name: "", employment_type: "tillsvidare", pay_type: "manadslon", vacation_days: 25, active: true, notice_period: "Enligt lag (LAS) och eventuellt kollektivavtal", pay_day: "25:e varje månad" });
@@ -46,6 +47,30 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
     },
   });
   const profiles = profilesQ.data ?? [];
+
+  // Kontostatus: hittar inloggningen via kopplingen eller e-postadressen (jämförs i JS, aldrig med ilike).
+  const accountsQ = useQuery({
+    queryKey: ["personal", "accounts"],
+    queryFn: async () => {
+      const { data } = await supabase.from("profiles").select("id, email, role, password_set");
+      return (data ?? []) as Array<{ id: string; email: string | null; role: string | null; password_set: boolean | null }>;
+    },
+  });
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const account = sel && sel !== "ny"
+    ? (accountsQ.data ?? []).find((p) => (f.profile_id && p.id === f.profile_id) || (norm(f.email) && norm(p.email) === norm(f.email)))
+    : undefined;
+  const [resetting, setResetting] = useState(false);
+  // Lösenord kan aldrig läsas ut (de lagras som hash). Det admin kan göra är att skicka ett mejl där personen väljer ett nytt.
+  const sendReset = async () => {
+    const email = (f.email ?? "").trim();
+    if (!email) return;
+    setResetting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}aterstall-losenord` });
+    setResetting(false);
+    if (error) toast.error("Kunde inte skicka mejlet just nu. Försök igen om en stund.");
+    else toast.success(`Mejl för nytt lösenord skickat till ${email}.`);
+  };
 
   const choose = (id: string | "ny") => {
     setSel(id);
@@ -102,6 +127,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 300px) minmax(0, 1fr)", gap: 16, alignItems: "start" }} className="pers-split">
       <style>{`@media (max-width: 860px) { .pers-split { grid-template-columns: minmax(0, 1fr) !important; } }`}</style>
+      <div style={{ gridColumn: "1 / -1" }}><AnstalldMeddelande /></div>
       <div style={{ ...card, padding: 12 }}>
         <button type="button" style={{ ...btn("primary"), width: "100%", marginBottom: 10 }} onClick={() => choose("ny")}>+ Ny anställd</button>
         {shown.map((e) => (
@@ -131,6 +157,23 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
               <Field label="Ort"><input {...txt("city")} /></Field>
               <Field label="Närmaste anhörig"><input {...txt("emergency_contact")} /></Field>
             </div>
+            {sel !== "ny" && (
+              <div style={{ marginTop: 14, padding: 12, background: P.soft, border: `1px solid ${P.line}`, borderRadius: 10, display: "grid", gap: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 500, color: P.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Konto</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {!account ? <Chip bg={P.amberBg} fg={P.amber}>Inget konto ännu</Chip> : (<>
+                    <Chip bg={P.okBg} fg={P.ok}>Konto finns</Chip>
+                    <Chip bg={account.role === "anstalld" || account.role === "medarbetare" || account.role === "admin" ? P.okBg : P.amberBg} fg={account.role === "anstalld" || account.role === "medarbetare" || account.role === "admin" ? P.ok : P.amber}>Roll: {account.role ?? "saknas"}</Chip>
+                    {account.password_set === false ? <Chip bg={P.amberBg} fg={P.amber}>Har inte valt lösenord</Chip> : <Chip bg={P.okBg} fg={P.ok}>Lösenord valt</Chip>}
+                  </>)}
+                </div>
+                <div style={{ fontSize: 12.5, color: P.muted, lineHeight: 1.5 }}>Lösenord går inte att läsa ut — de sparas krypterade, och det är det som skyddar kontot. Glömt det? Skicka ett mejl där personen väljer ett nytt.</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {account && <button type="button" style={btn("ghost", true)} disabled={resetting || !f.email} onClick={sendReset}>{resetting ? "Skickar …" : "Skicka mejl för nytt lösenord"}</button>}
+                  {!account && f.email && <button type="button" style={btn("ghost", true)} disabled={inviting} onClick={invite}>{inviting ? "Skickar …" : "Skicka inbjudan"}</button>}
+                </div>
+              </div>
+            )}
             <div style={{ marginTop: 14, maxWidth: 420 }}>
               <Field label="Koppla till inloggning" hint="Valfritt. Lämnas tomt kopplas kontot via e-postadressen ovan.">
                 <select style={inp} value={f.profile_id ?? ""} onChange={(e) => set("profile_id", e.target.value || null)}>
@@ -176,7 +219,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" style={btn("primary")} disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar …" : "Spara"}</button>
-            {sel !== "ny" && !f.profile_id && <button type="button" style={btn()} disabled={inviting} onClick={invite}>{inviting ? "Skickar …" : "Bjud in till appen"}</button>}
+            {sel !== "ny" && !f.profile_id && !account && <button type="button" style={btn()} disabled={inviting} onClick={invite}>{inviting ? "Skickar …" : "Bjud in till appen"}</button>}
             {sel !== "ny" && <button type="button" style={btn()} onClick={() => { if (!printContract(f as Employee, company)) toast.error("Webbläsaren blockerade utskriftsfönstret. Tillåt popup-fönster för sidan."); }}>Skriv ut anställningsavtal</button>}
             {sel !== "ny" && (
               <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13.5, color: P.muted }}>

@@ -66,7 +66,7 @@ function LoginPage() {
       .eq("id", data.user.id)
       .maybeSingle();
 
-    if (!profile?.role || !["admin", "styrelse", "entreprenor"].includes(profile.role)) {
+    if (!profile?.role || !["admin", "medarbetare", "styrelse", "entreprenor", "anstalld"].includes(profile.role)) {
       await supabase.auth.signOut();
       setError("Åtkomst nekad.");
       setSubmitting(false);
