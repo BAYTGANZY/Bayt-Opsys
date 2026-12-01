@@ -22,6 +22,7 @@ import { ObjectDropdown } from "@/components/ObjectDropdown";
 import { ObjectInfoCard } from "@/components/ObjectInfoCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ContractorBox } from "@/components/ContractorBox";
+import { ArendeTimeBox } from "@/components/ArendeTimeBox";
 import { EntreprenorView } from "@/components/EntreprenorView";
 import { isEntreprenor, isStaff } from "@/lib/permissions";
 import { useRecordScopeGuard } from "@/hooks/useRecordScopeGuard";
@@ -503,6 +504,10 @@ export function IssueDetailPage({ idOverride }: { idOverride?: string } = {}) {
         note={issue.contractor_note}
         doneAt={issue.contractor_done_at}
       />
+
+      <div style={{ maxWidth: 720 }}>
+        <ArendeTimeBox kind="issue" id={id} propertyId={issue.property_id} />
+      </div>
 
       <div style={{ display: "grid", gridTemplateColumns: embedded || isMobile ? "1fr" : "2fr 1fr", gap: 16, minWidth: 0 }}>
         <div style={{ ...(embedded ? { minWidth: 0 } : card), display: "grid", gap: 16 }}>

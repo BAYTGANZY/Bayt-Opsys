@@ -409,3 +409,14 @@ Klientkrav: BAYT ska hålla koll på sina anställdas arbetstider — personalre
 - **Lösenord kan aldrig visas för admin** (de lagras som hash i Supabase Auth, och att spara dem i klartext vore ett säkerhetshål). Personal → Anställda visar i stället kontostatus (konto finns, roll, har valt lösenord) och knappen *Skicka mejl för nytt lösenord*. Samma flik har `AnstalldMeddelande`: färdig text att kopiera till nya anställda (`ONBOARDING_MESSAGE`).
 
 - **Schemat i /stampla grupperas per vecka (2026-12-01):** en vecko-rubrik ("Vecka 49 · 30 nov – 6 dec", `isoWeek` ur `personal.ts`) före varje veckas pass, och varje pass visar veckodag + datum stort till vänster.
+
+## Tidrapport per ärende + avtal per förening (2026-12-01) — del 1–2 av BAYT:s egen fakturering
+Klientkrav: personalen rapporterar tid direkt på felanmälan/besiktning/projekt, avtalet per förening visar vad som ingår och vad som debiteras extra, och (del 3, **inte byggd än**) en egen faktureringssida ersätter Billflip.
+- **SQL: `supabase-functions/tidrapport-avtal.sql`, körs för hand.** Tabeller `property_contracts`, `property_contract_prices`, `work_time_entries`. **Heter `work_time_entries`, inte `time_entries`** — den senare är de anställdas in-/utstämpling.
+- **Priser ligger i en egen tabell, bara admin** (`property_contract_prices`), inte i en SECURITY DEFINER-vy (Supabase flaggar sådana som kritiska). Medarbetare läser avtalet men aldrig priser — databasen, inte bara UI:t. Medarbetare ser och skriver bara **sin egen** tid (`performed_by = auth.uid()`), aldrig kronor. Styrelse/entreprenör har ingen policy alls. Ingen DELETE för medarbetare; admin raderar bara ofakturerad tid.
+- **Låset:** `work_time_lock()` vägrar UPDATE/DELETE när `invoice_id` är satt, även vid kaskad från raderat ärende/förening. Rättelse = kreditfaktura (del 3). `invoice_id` saknar FK tills del 3 lägger till den.
+- **Fakturerad-status bor på tidraden** (`invoice_id`), inte i `issue_status` 'fakturerad' — ärendestatus är härledd och ett ärende har många tidrader. Ärendet visar en summering.
+- `work_time_before_write()` stämplar vid INSERT: ärendets titel (ögonblicksbild), fastighet, utförare och det avtal som gällde datumet; vid UPDATE fryses ärendekoppling/person. Debiterbar är standard; "Ingår i avtalet" väljs per rad.
+- **UI:** `ArendeTimeBox` (under ContractorBox på de tre detaljsidorna, bara `isStaff`), `/min-tid` (admin ser alla + kronor, medarbetare bara egna timmar), fliken/knappen **Avtal** på fastigheten (`AvtalTab`, admin redigerar). Alla skrivningar `.select("id")` + kast vid noll rader. Läsfel på saknad tabell sväljs/visas som notis (handkörd migration). Helpers i `src/lib/tidrapport.ts`.
+- `PROPERTY_SECTIONS_FOR_ROLE` är allowlistor för styrelse/entreprenör, så "avtal" är stängt för dem automatiskt.
+- **Före skarp fakturering:** flytta hostingen från GitHub Pages (villkoren avser inte kommersiell drift) och stäm av moms-/fakturakrav med redovisaren.

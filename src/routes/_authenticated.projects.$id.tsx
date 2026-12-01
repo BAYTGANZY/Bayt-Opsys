@@ -16,6 +16,7 @@ import { ObjectInfoCard } from "@/components/ObjectInfoCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ProjektStatusButtons } from "@/components/ProjektStatusButtons";
 import { ContractorBox } from "@/components/ContractorBox";
+import { ArendeTimeBox } from "@/components/ArendeTimeBox";
 import { EntreprenorView } from "@/components/EntreprenorView";
 import { DerivedStatusField } from "@/components/DerivedStatusBadge";
 import { DerivedPriorityField } from "@/components/DerivedPriorityField";
@@ -435,6 +436,8 @@ export function ProjectDetailPage({ idOverride }: { idOverride?: string } = {}) 
           doneAt={p?.contractor_done_at}
         />
       </div>
+
+      <ArendeTimeBox kind="project" id={id} propertyId={p?.property_id} />
 
       <div
         style={{

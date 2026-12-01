@@ -29,6 +29,7 @@ const TABS = [
   { key: "actions", label: "Åtgärdslista", to: "/properties/$id/actions" },
   { key: "objects", label: "Objekt", to: "/properties/$id/objects" },
   { key: "ekonomi", label: "Ekonomi", to: "/properties/$id/ekonomi" },
+  { key: "avtal", label: "Avtal", to: "/properties/$id/avtal" },
   { key: "contacts", label: "Kontakter", to: "/properties/$id/contacts" },
   { key: "avslutat", label: "Avslutade", to: "/properties/$id/avslutat" },
 ] as const;
