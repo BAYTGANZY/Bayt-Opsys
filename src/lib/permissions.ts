@@ -97,6 +97,7 @@ const MEDARBETARE_DENIED = [
   "/ekonomi-budget",
   "/entreprenorer",
   "/personal",
+  "/fakturering",
   "/hemsidechatt",
   "/properties/new",
   "/fastigheter/new",
