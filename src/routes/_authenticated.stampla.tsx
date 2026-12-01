@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { sanitizeStorageName } from "@/lib/storage";
 import { PersonAvatar } from "@/components/personal/ui";
-import { type Employee, type Shift, type TimeEntry, dateTime, dayLabel, fmtDur, hm, isMissingTable, minutesBetween, workedMinutes } from "@/lib/personal";
+import { type Employee, type Shift, type TimeEntry, addDays, dateTime, dayLabel, fmtDur, hm, isMissingTable, isoWeek, minutesBetween, workedMinutes } from "@/lib/personal";
 
 /**
  * /stampla — den anställdas egen sida: en stor knapp för att checka in och ut, dagens schema och månadens tider.
@@ -320,14 +320,33 @@ function StamplaPage() {
             <div style={{ ...cardS(), color: C.muted, fontSize: 14 }}>Inget schemalagt de närmaste två veckorna.</div>
           ) : (
             <div style={{ display: "grid", gap: 8 }}>
-              {shifts.map((s) => {
+              {shifts.map((s, i) => {
                 const isToday = todays.some((t) => t.id === s.id);
+                const d = new Date(s.starts_at);
+                const wk = isoWeek(d);
+                const newWeek = i === 0 || isoWeek(new Date(shifts[i - 1].starts_at)) !== wk;
+                const mon = addDays(d, -((d.getDay() + 6) % 7));
+                const span = `${mon.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} – ${addDays(mon, 6).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`;
+                const wkDay = d.toLocaleDateString("sv-SE", { weekday: "short" }).replace(".", "");
                 return (
-                  <div key={s.id} style={{ ...cardS(), display: "flex", gap: 12, alignItems: "center", borderColor: isToday ? C.accent : C.line, background: isToday ? C.soft : C.card }}>
-                    <div style={{ width: 6, alignSelf: "stretch", borderRadius: 3, background: isToday ? C.green : C.line }} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, color: C.ink }}>{isToday ? "Idag" : dayLabel(s.starts_at)} · {hm(s.starts_at)}–{hm(s.ends_at)}</div>
-                      {(s.property_id || s.note) && <div style={{ fontSize: 13.5, color: C.muted, marginTop: 2 }}>{[s.property_id ? props[s.property_id] : null, s.note].filter(Boolean).join(" · ")}</div>}
+                  <div key={s.id} style={{ display: "grid", gap: 8 }}>
+                    {newWeek && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: i === 0 ? 0 : 14 }}>
+                        <span style={{ background: C.accent, color: "#0D2B1E", fontWeight: 800, fontSize: 13, borderRadius: 999, padding: "4px 12px", whiteSpace: "nowrap" }}>Vecka {wk}</span>
+                        <span style={{ fontSize: 12.5, color: C.muted, whiteSpace: "nowrap" }}>{span}</span>
+                        <span style={{ flex: 1, height: 1, background: C.line }} />
+                      </div>
+                    )}
+                    <div style={{ ...cardS(), display: "flex", gap: 12, alignItems: "center", borderColor: isToday ? C.accent : C.line, background: isToday ? C.soft : C.card }}>
+                      <div style={{ width: 6, alignSelf: "stretch", borderRadius: 3, background: isToday ? C.green : C.line }} />
+                      <div style={{ width: 46, textAlign: "center", flexShrink: 0 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{wkDay}</div>
+                        <div style={{ fontSize: 22, fontWeight: 800, color: C.ink, lineHeight: 1.1 }}>{d.getDate()}</div>
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: C.ink }}>{isToday ? "Idag · " : ""}{hm(s.starts_at)}–{hm(s.ends_at)}</div>
+                        {(s.property_id || s.note) && <div style={{ fontSize: 13.5, color: C.muted, marginTop: 2 }}>{[s.property_id ? props[s.property_id] : null, s.note].filter(Boolean).join(" · ")}</div>}
+                      </div>
                     </div>
                   </div>
                 );
