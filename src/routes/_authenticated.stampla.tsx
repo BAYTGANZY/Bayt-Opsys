@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -184,7 +184,14 @@ function StamplaPage() {
   if (!empQ.data)
     return (
       <Wrap>
-        <Notice>Ditt konto är inte kopplat till någon anställd. Be admin lägga in dig under Personal (med samma e-postadress som du loggar in med).</Notice>
+        {profile?.role === "admin" ? (
+          <Notice>
+            Det här är de anställdas stämplingssida, och du är inte inlagd som anställd. Personalregistret, schemat och meddelandet att skicka till nya anställda finns under{" "}
+            <Link to="/personal" style={{ color: "inherit", fontWeight: 700, textDecoration: "underline" }}>Personal &amp; tid</Link> (fliken Anställda).
+          </Notice>
+        ) : (
+          <Notice>Ditt konto är inte kopplat till någon anställd. Be admin lägga in dig under Personal (med samma e-postadress som du loggar in med).</Notice>
+        )}
       </Wrap>
     );
 
