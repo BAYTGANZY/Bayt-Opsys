@@ -407,3 +407,5 @@ Klientkrav: BAYT ska hålla koll på sina anställdas arbetstider — personalre
 
 - **Inloggningssidan släppte inte in `anstalld`/`medarbetare` (2026-12-01):** `login.tsx` hade en egen rollista (`admin/styrelse/entreprenor`) vid sidan av `_authenticated.tsx` → "Åtkomst nekad." direkt efter rätt lösenord. **Två listor måste ändras tillsammans** när en roll tillkommer.
 - **Lösenord kan aldrig visas för admin** (de lagras som hash i Supabase Auth, och att spara dem i klartext vore ett säkerhetshål). Personal → Anställda visar i stället kontostatus (konto finns, roll, har valt lösenord) och knappen *Skicka mejl för nytt lösenord*. Samma flik har `AnstalldMeddelande`: färdig text att kopiera till nya anställda (`ONBOARDING_MESSAGE`).
+
+- **Schemat i /stampla grupperas per vecka (2026-12-01):** en vecko-rubrik ("Vecka 49 · 30 nov – 6 dec", `isoWeek` ur `personal.ts`) före varje veckas pass, och varje pass visar veckodag + datum stort till vänster.
