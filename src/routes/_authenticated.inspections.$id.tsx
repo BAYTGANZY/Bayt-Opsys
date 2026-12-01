@@ -14,6 +14,7 @@ import { ObjectDropdown } from "@/components/ObjectDropdown";
 import { ObjectInfoCard } from "@/components/ObjectInfoCard";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ContractorBox } from "@/components/ContractorBox";
+import { ArendeTimeBox } from "@/components/ArendeTimeBox";
 import { EntreprenorView } from "@/components/EntreprenorView";
 import { DerivedStatusField } from "@/components/DerivedStatusBadge";
 import { DerivedPriorityField } from "@/components/DerivedPriorityField";
@@ -323,6 +324,8 @@ export function InspectionDetailPage({ idOverride }: { idOverride?: string } = {
           doneAt={insp.contractor_done_at}
         />
       </div>
+
+      <ArendeTimeBox kind="inspection" id={id} propertyId={insp.property_id} />
 
       <div style={{
         background: C.card, border: `1px solid ${C.border}`, borderRadius: 8,

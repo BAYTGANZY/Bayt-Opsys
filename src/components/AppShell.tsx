@@ -107,6 +107,7 @@ const SECTIONS: NavSection[] = [
     label: "Personal",
     items: [
       { to: "/stampla", label: "Stämpla in/ut", icon: STAMPLA_NAV_ICON },
+      { to: "/min-tid", label: "Min tid", icon: PERSONAL_NAV_ICON },
       { to: "/personal", label: "Personal & tid", icon: PERSONAL_NAV_ICON },
     ],
   },
