@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { LOGO_ON_DARK } from "@/lib/logo";
+import { PublicBrand, useSetBrand } from "@/lib/public-brand";
+import { FileDropzone } from "@/components/FileDropzone";
 import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@/lib/apartment-tokens";
 
 /**
@@ -14,7 +15,7 @@ import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@
  */
 export const Route = createFileRoute("/lamna-synpunkt")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Lämna synpunkter — BAYT" }] }),
+  head: () => ({ meta: [{ title: "Lämna synpunkter" }] }),
   component: LamnaSynpunktPage,
 });
 
@@ -32,6 +33,18 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: "klagomal", label: "Klagomål" },
 ];
 const MAX_MESSAGE = 5000;
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,.heic,.webp,.gif,.doc,.docx,.xls,.xlsx";
+const MAX_FILES = 8;
+const MAX_TOTAL = 20 * 1024 * 1024;
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(",")[1] ?? "");
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 const C = {
   border: "#E5E7EB",
@@ -77,7 +90,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div style={shellStyle}>
       <div style={{ width: "min(600px, 100%)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0", gap: 20, minWidth: 0 }}>
-        <img src={LOGO_ON_DARK} alt="BAYT" style={{ height: "clamp(40px, 10vw, 56px)", width: "auto" }} />
+        <PublicBrand />
         {children}
       </div>
     </div>
@@ -97,6 +110,7 @@ function Field({ label, children, hint }: { label: string; children: React.React
 function LamnaSynpunktPage() {
   const presetProperty = useMemo(() => new URLSearchParams(window.location.search).get("forening") ?? "", []);
   const [propertyId, setPropertyId] = useState(presetProperty);
+  useSetBrand({ id: propertyId });
   const [category, setCategory] = useState<Category>("synpunkt");
   const [apartmentNumber, setApartmentNumber] = useState("");
   const [trappa, setTrappa] = useState("");
@@ -107,7 +121,20 @@ function LamnaSynpunktPage() {
   const [website, setWebsite] = useState(""); // honeypot
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ reference: string } | null>(null);
+  const [done, setDone] = useState<{ reference: string; skipped: number } | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const addFiles = (picked: File[]) => {
+    const next = [...files, ...picked];
+    if (next.length > MAX_FILES) return setFileError(`Du kan bifoga högst ${MAX_FILES} filer.`);
+    if (next.reduce((t, f) => t + f.size, 0) > MAX_TOTAL) return setFileError("Filerna är för stora tillsammans (högst 20 MB).");
+    setFileError(null);
+    setFiles(next);
+  };
+  const removeFile = (i: number) => {
+    setFileError(null);
+    setFiles(files.filter((_, idx) => idx !== i));
+  };
 
   const { data: properties = [] } = useQuery({
     queryKey: ["public-properties-min"],
@@ -140,12 +167,13 @@ function LamnaSynpunktPage() {
     if (!consent) return setError("Du behöver godkänna att uppgifterna sparas.");
     setSaving(true);
     try {
+      const filePayload = await Promise.all(files.map(async (f) => ({ name: f.name, type: f.type, base64: await fileToBase64(f) })));
       const { data, error: err } = await supabase.functions.invoke("submit-synpunkt", {
-        body: { property_id: propertyId, category, apartment_number: apartmentNumber, trappa, name, email, message, website },
+        body: { property_id: propertyId, category, apartment_number: apartmentNumber, trappa, name, email, message, website, files: filePayload },
       });
       if (err) throw err;
       if (!data?.success) throw new Error(data?.error ?? "Något gick fel.");
-      setDone({ reference: String(data.reference ?? "") });
+      setDone({ reference: String(data.reference ?? ""), skipped: Number(data.files_skipped ?? 0) });
     } catch (err) {
       setError(await errorMessage(err, "Något gick fel. Försök igen om en stund."));
     } finally {
@@ -161,6 +189,7 @@ function LamnaSynpunktPage() {
           <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 10, padding: "14px 16px", fontSize: 15, lineHeight: 1.6, color: C.text }}>
             {done.reference && <>Referens <strong>{done.reference}</strong>. </>}
             Styrelsen läser alla meddelanden. Du får ett bekräftelsemejl på e-post, titta även i skräpposten. Du behöver inte göra något mer.
+            {done.skipped > 0 && <> {done.skipped} bilaga(r) kunde inte sparas, skicka gärna dem på e-post i stället.</>}
           </div>
         </div>
       </Shell>
@@ -229,6 +258,11 @@ function LamnaSynpunktPage() {
             <input style={inputStyle} inputMode="numeric" placeholder={TRAPPA_PLACEHOLDER} value={trappa} onChange={(e) => setTrappa(normalizeTrappa(e.target.value))} />
           </Field>
         </div>
+
+        <Field label="Bifoga bilder eller filer (valfritt)" hint={`PDF, bild, Word eller Excel. Högst ${MAX_FILES} filer och 20 MB.`}>
+          <FileDropzone files={files} onAdd={addFiles} onRemove={removeFile} accept={ACCEPT} label="Lägg till bilder eller filer" />
+        </Field>
+        {fileError && <div style={{ color: C.error, fontSize: 14 }}>{fileError}</div>}
 
         {/* Honeypot: dolt för människor, botar fyller i det. */}
         <div style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }} aria-hidden="true">

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { FileDropzone } from "@/components/FileDropzone";
-import { LOGO_ON_DARK } from "@/lib/logo";
+import { PublicBrand, useSetBrand } from "@/lib/public-brand";
 import { printSubletApplication, type Letterhead, type PrintableApp } from "@/lib/andrahand-print";
 import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@/lib/apartment-tokens";
 
@@ -16,7 +16,7 @@ import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@
  */
 export const Route = createFileRoute("/ansok-andrahand")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Ansök om andrahandsuthyrning — BAYT" }] }),
+  head: () => ({ meta: [{ title: "Ansök om andrahandsuthyrning" }] }),
   component: AnsokAndrahandPage,
 });
 
@@ -82,7 +82,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div style={shellStyle}>
       <div style={{ width: "min(600px, 100%)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0", gap: 20, minWidth: 0 }}>
-        <img src={LOGO_ON_DARK} alt="BAYT" style={{ height: "clamp(40px, 10vw, 56px)", width: "auto" }} />
+        <PublicBrand />
         {children}
       </div>
     </div>
@@ -137,6 +137,7 @@ function AnsokAndrahandPage() {
 // --------------------------------------------------------------------------- ny ansökan
 function NyAnsokan({ presetProperty }: { presetProperty: string }) {
   const [propertyId, setPropertyId] = useState(presetProperty);
+  useSetBrand({ id: propertyId });
   const [apartmentNumber, setApartmentNumber] = useState("");
   const [trappa, setTrappa] = useState("");
   const [name, setName] = useState("");
@@ -373,6 +374,7 @@ const sv = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("sv-
 
 /** Följ ansökan: samma tanke som /arendestatus för en felanmälan — var är ärendet just nu? */
 function StatusView({ info }: { info: Lookup }) {
+  useSetBrand({ name: info.property_name });
   const decided = info.status === "godkand" || info.status === "nekad";
   const steps = [
     { label: "Mottagen", detail: sv(info.created_at), state: "done" as const },
@@ -441,6 +443,7 @@ function StatusView({ info }: { info: Lookup }) {
 
 function Komplettera({ token }: { token: string }) {
   const [info, setInfo] = useState<Lookup | null>(null);
+  useSetBrand({ name: info?.property_name });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const f = useFiles();

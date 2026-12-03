@@ -240,6 +240,47 @@ const TOPIC = "allmant";
 
 const CATEGORY_LABEL: Record<string, string> = { synpunkt: "Synpunkt", fraga: "Fråga", ide: "Idé", klagomal: "Klagomål" };
 
+
+// --- Bilagor (bilder/filer) från medlemmen. Samma regler som submit-andrahand: högst 8 filer, 20 MB tillsammans.
+const MAX_FILES = 8;
+const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
+const ALLOWED_EXT = ["pdf", "jpg", "jpeg", "png", "heic", "webp", "gif", "doc", "docx", "xls", "xlsx"];
+const FILE_BUCKET = "member-feedback";
+type FileIn = { name?: string; type?: string; base64?: string };
+
+function base64ToBytes(base64: string): Uint8Array {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/** Sparar bilagorna. Ett fel här får aldrig stoppa själva meddelandet — det är redan sparat; vi räknar bara det som hoppades över.
+ *  Saknas tabellen/bucketen (synpunkter-bilagor.sql ej körd) hoppas allt över och meddelandet går ändå fram. */
+async function saveFeedbackFiles(db: ReturnType<typeof createClient>, feedbackId: string, files: unknown): Promise<{ names: string[]; skipped: number }> {
+  const names: string[] = [];
+  let skipped = 0, total = 0;
+  if (!Array.isArray(files)) return { names, skipped };
+  for (const f of (files as FileIn[]).slice(0, MAX_FILES)) {
+    if (!f?.base64 || !f?.name) continue;
+    const ext = String(f.name).split(".").pop()?.toLowerCase() ?? "";
+    if (!ALLOWED_EXT.includes(ext)) { skipped++; continue; }
+    let bytes: Uint8Array;
+    try { bytes = base64ToBytes(f.base64); } catch { skipped++; continue; }
+    total += bytes.length;
+    if (total > MAX_TOTAL_BYTES) { skipped++; continue; }
+    const safeName = String(f.name).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_");
+    const path = `${feedbackId}/${crypto.randomUUID()}-${safeName}`;
+    const up = await db.storage.from(FILE_BUCKET).upload(path, bytes, { contentType: f.type || "application/octet-stream" });
+    if (up.error) { console.error(`Bilaga kunde inte laddas upp: ${up.error.message}`); skipped++; continue; }
+    const ins = await db.from("member_feedback_files").insert({ feedback_id: feedbackId, file_path: path, file_name: String(f.name).slice(0, 200), file_size: bytes.length });
+    if (ins.error) { console.error(`Bilagans rad kunde inte sparas: ${ins.error.message}`); await db.storage.from(FILE_BUCKET).remove([path]); skipped++; continue; }
+    names.push(String(f.name).slice(0, 200));
+  }
+  if (Array.isArray(files) && (files as unknown[]).length > MAX_FILES) skipped += (files as unknown[]).length - MAX_FILES;
+  return { names, skipped };
+}
+
 const MAX_MESSAGE = 5000;
 // Styrelsens svar får vara längre än medlemmens meddelande.
 const MAX_REPLY = 20000;
@@ -367,6 +408,7 @@ Deno.serve(async (req) => {
       .single();
     if (ins.error || !ins.data) throw new Error(ins.error?.message ?? "Meddelandet kunde inte sparas.");
     const row = ins.data as Record<string, unknown>;
+    const { names: fileNames, skipped: filesSkipped } = await saveFeedbackFiles(db, String(row.id), body.files);
 
     const staff = await staffRecipients(db, propertyId);
     const mails: Mail[] = [
@@ -391,14 +433,14 @@ Deno.serve(async (req) => {
           ["Namn", name], ["E-post", email], ["Lägenhet", `${apartmentNumber}, trappa ${trappa}`],
           ["Gäller", CATEGORY_LABEL[category]], ["Referens", String(row.reference)],
         ],
-        note: { label: "Meddelande", text: message },
+        note: { label: "Meddelande", text: fileNames.length ? `${message}\n\nBifogat (${fileNames.length}): ${fileNames.join(", ")}` : message },
         cta: { label: "Öppna synpunkterna", url: `${APP_URL}/synpunkter` },
         replyTo: email,
       });
     }
     const sent = await sendMails(mails);
 
-    return json({ success: true, reference: row.reference, confirmation_sent: sent[0] === true, staff_notified: staff.length > 0 && sent[1] === true }, 200);
+    return json({ success: true, reference: row.reference, files_saved: fileNames.length, files_skipped: filesSkipped, confirmation_sent: sent[0] === true, staff_notified: staff.length > 0 && sent[1] === true }, 200);
   } catch (error) {
     const err = error as { message?: string } | null;
     console.error("submit-synpunkt failed:", err?.message);

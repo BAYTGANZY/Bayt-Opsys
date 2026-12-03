@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { LOGO_ON_DARK } from "@/lib/logo";
+import { PublicBrand, useSetBrand } from "@/lib/public-brand";
 import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@/lib/apartment-tokens";
 
 /**
@@ -13,7 +13,7 @@ import { normalizeApartmentNumber, normalizeTrappa, TRAPPA_PLACEHOLDER } from "@
  */
 export const Route = createFileRoute("/tvattstuga-kod")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Kod till tvättstugan — BAYT" }] }),
+  head: () => ({ meta: [{ title: "Kod till tvättstugan" }] }),
   component: TvattstugaKodPage,
 });
 
@@ -61,7 +61,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div style={shellStyle}>
       <div style={{ width: "min(600px, 100%)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0", gap: 20, minWidth: 0 }}>
-        <img src={LOGO_ON_DARK} alt="BAYT" style={{ height: "clamp(40px, 10vw, 56px)", width: "auto" }} />
+        <PublicBrand />
         {children}
       </div>
     </div>
@@ -81,6 +81,7 @@ function Field({ label, children, hint }: { label: string; children: React.React
 function TvattstugaKodPage() {
   const presetProperty = useMemo(() => new URLSearchParams(window.location.search).get("forening") ?? "", []);
   const [propertyId, setPropertyId] = useState(presetProperty);
+  useSetBrand({ id: propertyId });
   const [apartmentNumber, setApartmentNumber] = useState("");
   const [trappa, setTrappa] = useState("");
   const [name, setName] = useState("");

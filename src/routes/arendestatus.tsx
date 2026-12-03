@@ -2,14 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { LOGO_ON_DARK } from "@/lib/logo";
+import { PublicBrand, useSetBrand } from "@/lib/public-brand";
 
 
 export const Route = createFileRoute("/arendestatus")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Ärendestatus — BAYT" },
+      { title: "Ärendestatus" },
       { name: "description", content: "Följ statusen på din felanmälan." },
       { name: "robots", content: "noindex" },
     ],
@@ -196,6 +196,7 @@ function ArendeStatusPage() {
   const [email, setEmail] = useState("");
   const [searchedEmail, setSearchedEmail] = useState<string | null>(null);
   const [issues, setIssues] = useState<TrackedIssue[] | null>(null);
+  useSetBrand({ name: issues?.[0]?.property_name });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -243,7 +244,7 @@ function ArendeStatusPage() {
   return (
     <div style={shellStyle}>
       <div style={{ width: "min(560px, 94vw)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0" }}>
-        <img src={LOGO_ON_DARK} alt="BAYT" style={{ height: "clamp(40px, 10vw, 56px)", width: "auto", marginBottom: 24 }} />
+        <PublicBrand />
         <div style={{ width: "100%", textAlign: "center", marginBottom: 20 }}>
           <h1 style={{ fontFamily: "Outfit, sans-serif", fontSize: 24, fontWeight: 600, color: "#ffffff", margin: "0 0 8px" }}>Ärendestatus</h1>
           <p style={{ fontSize: 14, color: "rgba(255,255,255,0.7)", margin: 0 }}>
