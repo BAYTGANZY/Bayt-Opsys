@@ -132,6 +132,21 @@ function SynpunkterPage() {
   });
   const repliesByItem = new Map<string, ReplyRow[]>();
   for (const rp of repliesQ.data ?? []) repliesByItem.set(rp.feedback_id, [...(repliesByItem.get(rp.feedback_id) ?? []), rp]);
+  // Bilagor (tabellen kommer från en handkörd migration — saknas den visas inga).
+  type FileRow = { id: string; feedback_id: string; file_path: string; file_name: string; file_size: number | null };
+  const filesQ = useQuery({
+    queryKey: ["member-feedback-files", activeProperty, (q.data ?? []).length],
+    enabled: canUse && !!activeProperty && (q.data ?? []).length > 0,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const ids = (q.data ?? []).map((x) => x.id);
+      const { data, error } = await supabase.from("member_feedback_files").select("*").in("feedback_id", ids);
+      if (error) return [] as FileRow[];
+      return (data ?? []) as FileRow[];
+    },
+  });
+  const filesByItem = new Map<string, FileRow[]>();
+  for (const f of filesQ.data ?? []) filesByItem.set(f.feedback_id, [...(filesByItem.get(f.feedback_id) ?? []), f]);
   const all = q.data ?? [];
   const missingTable = !!q.error && /does not exist|relation|schema cache/i.test((q.error as Error).message);
 
@@ -361,7 +376,7 @@ function SynpunkterPage() {
       </div>
       <div style={{ display: "grid", gap: 10 }}>
         {shown.map((r) => (
-          <FeedbackCard key={r.id} r={r} isAdmin={isAdmin} update={update} remove={remove} profileName={profile?.full_name ?? null} propertyName={propertyName} replyEmail={replyEmail} replies={repliesByItem.get(r.id) ?? []} onSent={refresh} />
+          <FeedbackCard key={r.id} r={r} isAdmin={isAdmin} update={update} remove={remove} profileName={profile?.full_name ?? null} propertyName={propertyName} replyEmail={replyEmail} replies={repliesByItem.get(r.id) ?? []} files={filesByItem.get(r.id) ?? []} onSent={refresh} />
         ))}
       </div>
 
@@ -381,6 +396,7 @@ type CardProps = {
   propertyName: string;
   replyEmail: string;
   replies: { id: string; body: string; sent_by_name: string | null; copied_to: string | null; created_at: string }[];
+  files: { id: string; file_path: string; file_name: string; file_size: number | null }[];
   onSent: () => void;
 };
 
@@ -394,7 +410,7 @@ async function functionError(error: unknown): Promise<string> {
   return "Svaret kunde inte skickas. Försök igen om en stund.";
 }
 
-function FeedbackCard({ r, isAdmin, update, remove, profileName, propertyName, replyEmail, replies, onSent }: CardProps) {
+function FeedbackCard({ r, isAdmin, update, remove, profileName, propertyName, replyEmail, replies, files, onSent }: CardProps) {
   const [replying, setReplying] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -499,6 +515,26 @@ function FeedbackCard({ r, isAdmin, update, remove, profileName, propertyName, r
             <button type="button" className="sy-btn sy-primary" disabled={sending || !replyEmail || draft.trim().length < 2} onClick={sendReply}>{sending ? "Skickar…" : "Skicka svar"}</button>
             <button type="button" className="sy-btn" disabled={sending} onClick={() => setReplying(false)}>Avbryt</button>
           </div>
+        </div>
+      )}
+
+      {files.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <span style={{ fontSize: 12.5, color: MUTED, fontWeight: 600 }}>Bilagor ({files.length})</span>
+          {files.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="sy-btn"
+              onClick={async () => {
+                const { data, error } = await supabase.storage.from("member-feedback").createSignedUrl(f.file_path, 600);
+                if (error || !data?.signedUrl) return toast.error("Filen kunde inte öppnas.");
+                window.open(data.signedUrl, "_blank", "noopener");
+              }}
+            >
+              📎 {f.file_name}
+            </button>
+          ))}
         </div>
       )}
 
