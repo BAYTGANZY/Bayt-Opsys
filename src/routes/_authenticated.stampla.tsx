@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { sanitizeStorageName } from "@/lib/storage";
 import { PersonAvatar } from "@/components/personal/ui";
-import { type Employee, type Shift, type TimeEntry, addDays, dateTime, dayLabel, fmtDur, hm, isMissingTable, isoWeek, minutesBetween, workedMinutes } from "@/lib/personal";
+import { type Employee, type Shift, type TimeEntry, addDays, dateTime, dayLabel, employmentLabel, longDate, fmtDur, hm, isMissingTable, isoWeek, minutesBetween, workedMinutes } from "@/lib/personal";
 
 /**
  * /stampla — den anställdas egen sida: en stor knapp för att checka in och ut, dagens schema och månadens tider.
@@ -144,6 +144,14 @@ function StamplaPage() {
   };
   const errMsg = (e: unknown) => (e as { message?: string })?.message ?? "Något gick fel.";
 
+  const acceptContract = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("stampla_godkann_avtal");
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Tack! Avtalet är godkänt."); qc.invalidateQueries({ queryKey: ["stampla-employee"] }); },
+    onError: (e) => toast.error((e as Error).message || "Det gick inte att godkänna avtalet."),
+  });
   const checkIn = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("stampla_in", { p_property: null });
@@ -386,7 +394,44 @@ function StamplaPage() {
 
       {tab === "mer" && (
         <div style={{ ...cardS(), marginTop: 4 }}>
-          {empQ.data?.contract_notes?.trim() && (
+          {empQ.data?.contract_sent_at && (() => {
+            const e = empQ.data!;
+            const v = e.vacation_days == null ? "" : String(e.vacation_days).trim();
+            const rows: [string, string | null][] = [
+              ["Anställningsform", employmentLabel(e.employment_type)],
+              ["Tillträdesdag", e.start_date ? longDate(e.start_date) : null],
+              ["Befattning", e.title],
+              ["Arbetsuppgifter", e.duties],
+              ["Arbetsställe", e.workplace],
+              ["Arbetstid", e.hours_per_week == null ? null : `${e.hours_per_week} timmar per vecka, enligt schema`],
+              ["Lön", e.pay_amount == null ? null : `${e.pay_amount} kr ${e.pay_type === "timlon" ? "per timme" : "per månad"}`],
+              ["Löneutbetalning", e.pay_day],
+              ["Semester", !v ? null : /^\d+([.,]\d+)?$/.test(v) ? `${v} dagar per semesterår` : v],
+              ["Uppsägningstid", e.notice_period],
+              ["Kollektivavtal", e.collective_agreement],
+              ["Försäkringar / pension", e.insurance],
+              ["Övrigt", e.contract_notes ?? null],
+            ];
+            return (
+              <div style={{ border: `1px solid ${C.line}`, borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
+                <div style={{ fontWeight: 600, marginBottom: 8 }}>Ditt anställningsavtal</div>
+                {rows.filter(([, val]) => val && String(val).trim()).map(([k, val]) => (
+                  <div key={k} style={{ display: "flex", gap: 10, fontSize: 13.5, padding: "4px 0", borderTop: `1px solid ${C.line}` }}>
+                    <span style={{ width: 120, flexShrink: 0, color: C.muted }}>{k}</span>
+                    <span style={{ whiteSpace: "pre-wrap", minWidth: 0 }}>{val}</span>
+                  </div>
+                ))}
+                {e.contract_accepted_at ? (
+                  <div style={{ marginTop: 10, fontSize: 13.5, color: C.green, fontWeight: 600 }}>Du godkände avtalet {dateTime(e.contract_accepted_at)}.</div>
+                ) : (
+                  <button type="button" disabled={acceptContract.isPending} onClick={() => acceptContract.mutate()} style={{ marginTop: 12, width: "100%", height: 46, borderRadius: 12, border: "none", background: C.green, color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                    {acceptContract.isPending ? "Sparar …" : "Jag har läst och godkänner avtalet"}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+          {empQ.data?.contract_notes?.trim() && !empQ.data?.contract_sent_at && (
             <div style={{ background: C.soft, borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
               <div style={{ fontWeight: 600, marginBottom: 6 }}>Anteckningar från arbetsgivaren</div>
               <div style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", color: C.ink }}>{empQ.data.contract_notes}</div>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { confirmDialog } from "@/components/ConfirmDialog";
-import { type Company, type Employee, EMPLOYMENT_TYPES, employmentLabel, longDate, missingForContract, ymd } from "@/lib/personal";
+import { type Company, type Employee, EMPLOYMENT_TYPES, dateTime, employmentLabel, longDate, missingForContract, ymd } from "@/lib/personal";
 import { printContract } from "@/lib/personal-print";
 import { AnstalldMeddelande } from "./AnstalldMeddelande";
 import { Chip, Field, Notice, P, btn, card, grid, inp } from "./ui";
@@ -80,12 +80,25 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
   const txt = (k: keyof Employee) => ({ style: inp, value: (f[k] as string | null | undefined) ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(k, (e.target.value || null) as never) });
   const num = (k: keyof Employee) => ({ style: inp, inputMode: "decimal" as const, value: f[k] == null ? "" : String(f[k]), onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(k, (e.target.value === "" ? null : Number(e.target.value.replace(",", "."))) as never) });
 
+  const sendContract = useMutation({
+    mutationFn: async () => {
+      const id = (f as Employee).id;
+      if (!id) throw new Error("Spara först.");
+      const { data, error } = await supabase.from("employees").update({ contract_sent_at: new Date().toISOString() }).eq("id", id).select("id");
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sparades inte (saknar behörighet).");
+    },
+    onSuccess: () => { toast.success("Avtalet är skickat till den anställdes app."); qc.invalidateQueries({ queryKey: ["personal"] }); },
+    onError: (e) => toast.error(/contract_sent_at|schema cache|column/i.test((e as Error).message) ? "Kör SQL-filen avtal-digital-godkannande.sql först." : (e as Error).message),
+  });
   const save = useMutation({
     mutationFn: async () => {
       if (!f.full_name?.trim()) throw new Error("Ange namn.");
       const { id, ...rest } = f as Employee;
       const row = { ...rest, full_name: f.full_name!.trim(), updated_at: new Date().toISOString() } as Record<string, unknown>;
       delete row.created_at;
+      // Sätts bara av "Skicka till appen" och den anställdes eget godkännande — aldrig av en vanlig sparning.
+      delete row.contract_sent_at; delete row.contract_accepted_at; delete row.contract_accepted_prev_at;
       if (sel === "ny" || !id) {
         const { data, error } = await supabase.from("employees").insert(row).select("id");
         if (error) throw error;
@@ -134,7 +147,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
           <button key={e.id} type="button" onClick={() => choose(e.id)} style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 10px", border: "none", borderRadius: 10, background: sel === e.id ? P.soft : "transparent", cursor: "pointer", fontFamily: "inherit" }}>
             <div style={{ fontWeight: 600, color: P.ink }}>{e.full_name} {!e.active && <Chip>Avslutad</Chip>}</div>
             <div style={{ fontSize: 12.5, color: P.muted }}>{e.title || employmentLabel(e.employment_type)}</div>
-            <div style={{ marginTop: 3 }}>{e.profile_id ? <Chip bg={P.okBg} fg={P.ok}>Inloggning kopplad</Chip> : <Chip bg={P.amberBg} fg={P.amber}>Kopplas via e-post</Chip>}{e.contract_signed_at ? <> <Chip bg={P.okBg} fg={P.ok}>Avtal signerat</Chip></> : null}</div>
+            <div style={{ marginTop: 3 }}>{e.profile_id ? <Chip bg={P.okBg} fg={P.ok}>Inloggning kopplad</Chip> : <Chip bg={P.amberBg} fg={P.amber}>Kopplas via e-post</Chip>}{e.contract_signed_at ? <> <Chip bg={P.okBg} fg={P.ok}>Avtal signerat</Chip></> : null}{e.contract_accepted_at ? <> <Chip bg={P.okBg} fg={P.ok}>Godkänt i appen</Chip></> : e.contract_sent_at ? <> <Chip bg={P.amberBg} fg={P.amber}>Väntar på godkännande</Chip></> : null}</div>
           </button>
         ))}
         {shown.length === 0 && <div style={{ color: P.muted, fontSize: 14, padding: 8 }}>Inga anställda ännu.</div>}
@@ -222,6 +235,7 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
             <button type="button" style={btn("primary")} disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar …" : "Spara"}</button>
             {sel !== "ny" && !f.profile_id && !account && <button type="button" style={btn()} disabled={inviting} onClick={invite}>{inviting ? "Skickar …" : "Bjud in till appen"}</button>}
             {sel !== "ny" && <button type="button" style={btn()} onClick={() => { if (!printContract(f as Employee, company)) toast.error("Webbläsaren blockerade utskriftsfönstret. Tillåt popup-fönster för sidan."); }}>Skriv ut anställningsavtal</button>}
+            {sel !== "ny" && f.profile_id && <button type="button" style={btn()} disabled={sendContract.isPending} onClick={() => sendContract.mutate()}>{f.contract_sent_at ? "Skicka avtalet igen" : "Skicka avtalet till appen"}</button>}
             {sel !== "ny" && (
               <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13.5, color: P.muted }}>
                 Signerat:
@@ -232,6 +246,15 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
             <span style={{ flex: 1 }} />
             {sel !== "ny" && <button type="button" style={btn("danger")} disabled={del.isPending} onClick={async () => { if (await confirmDialog({ title: `Radera ${f.full_name}?`, message: "Personuppgifterna och schemat raderas. Har personen registrerade tider går det inte — avsluta då anställningen i stället.", confirmLabel: "Radera", danger: true })) del.mutate(sel!); }}>Radera</button>}
           </div>
+          {sel !== "ny" && (
+            <div style={{ fontSize: 13, color: P.muted }}>
+              {f.contract_accepted_at
+                ? <>Godkänt digitalt av den anställde {dateTime(f.contract_accepted_at)}.</>
+                : f.contract_sent_at
+                  ? <>Skickat till appen {dateTime(f.contract_sent_at)}. Väntar på godkännande{f.contract_accepted_prev_at ? " (villkoren ändrades efter förra godkännandet, så den anställde behöver godkänna igen)" : ""}.</>
+                  : f.profile_id ? "Inte skickat till appen än." : "Bjud in den anställde till appen för att kunna skicka avtalet digitalt."}
+            </div>
+          )}
           {f.contract_signed_at && <div style={{ fontSize: 13, color: P.muted }}>Avtalet markerat som signerat {longDate(f.contract_signed_at)}. Spara för att behålla markeringen.</div>}
         </div>
       )}

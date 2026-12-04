@@ -33,6 +33,9 @@ export type Employee = {
   contract_notes?: string | null; // skrivs ut i avtalet och syns för den anställde
   active: boolean;
   contract_signed_at: string | null;
+  contract_sent_at?: string | null; // skickat till den anställdes app
+  contract_accepted_at?: string | null; // digitalt godkänt av den anställde
+  contract_accepted_prev_at?: string | null; // tidigare godkännande som upphävdes av ändrade villkor
 };
 
 export type Shift = {
