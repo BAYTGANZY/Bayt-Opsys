@@ -63,5 +63,6 @@ verify_jwt = true
 [functions.konto-klart]
 verify_jwt = true
 
-[functions.webpush]
+# SMS-utskick via 46elks (ersätter webpush). Publika actions + inloggade actions; behörighet kontrolleras i funktionen.
+[functions.sms]
 verify_jwt = true

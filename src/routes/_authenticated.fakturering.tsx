@@ -47,6 +47,7 @@ function FaktureringPage() {
               <h1 style={{ fontFamily: "Outfit, sans-serif", fontSize: 26, fontWeight: 700, color: P.ink, margin: 0 }}>Fakturering</h1>
               <div style={{ color: P.muted, fontSize: 14 }}>Skriv raderna, så räknar BAYT ut summa, moms och nästa fakturanummer.</div>
             </div>
+            <a href="/sms-underlag" style={{ ...btn(), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>SMS-underlag</a>
             <button type="button" style={btn()} onClick={() => setShowSettings((s) => !s)}>Fakturainställningar</button>
             <button type="button" style={btn("primary")} onClick={() => setEditing("new")}>+ Ny faktura</button>
           </div>

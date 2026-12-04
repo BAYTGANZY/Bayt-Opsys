@@ -30,7 +30,7 @@ export function useSetBrand(p: { id?: string | null; name?: string | null }) {
 
 type Row = { id: string; name: string; logo_data?: string | null };
 
-export function PublicBrand({ height = 56 }: { height?: number }) {
+export function PublicBrand({ height = 56, hideOrgNr = false }: { height?: number; hideOrgNr?: boolean }) {
   const s = useSyncExternalStore(get, get, get);
   const { data: rows = [] } = useQuery({
     queryKey: ["public-brand-list"],
@@ -44,7 +44,8 @@ export function PublicBrand({ height = 56 }: { height?: number }) {
     },
   });
   const row = (s.id && rows.find((r) => r.id === s.id)) || (s.name && rows.find((r) => r.name === s.name)) || null;
-  const name = row?.name ?? s.name;
+  const rawName = row?.name ?? s.name;
+  const name = rawName && hideOrgNr ? rawName.replace(/\s*\b\d{6}-\d{4}\b\s*/g, " ").replace(/\s{2,}/g, " ").trim() : rawName;
   if (!name) return <div aria-hidden style={{ height: 8 }} />;
   const logo = row?.logo_data && row.logo_data.startsWith("data:image/") ? row.logo_data : null;
   if (logo) {

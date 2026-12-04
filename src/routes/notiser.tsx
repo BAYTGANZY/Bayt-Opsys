@@ -1,20 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { PublicBrand, useSetBrand } from "@/lib/public-brand";
 import { normalizeTrappa } from "@/lib/apartment-tokens";
 import { detectLang, LANGS, RTL, STRINGS, type Lang } from "@/lib/notiser-i18n";
+import { normalizePhone, smsCall, stripOrgNr } from "@/lib/sms";
 
 /**
- * Publik notissida — ingen inloggning. Länkas från föreningens hemsida:
- *   /notiser?forening=<fastighetens id>   (&msg=<id> när man trycker på en notis)
- * Prenumerationer skrivs av edge-funktionen webpush (service role). Sidan läser bara public_properties.
- * Se CLAUDE.md, "Webbnotiser".
+ * Publik SMS-sida — ingen inloggning. Länkas från föreningens hemsida:
+ *   /notiser?forening=<fastighetens id>    anmäl mobilnummer (kod med SMS bekräftar numret)
+ *   /notiser?avsluta=<token>                länken som står sist i varje SMS
+ * Allt skrivs av edge-funktionen sms (service role). Sidan läser bara public_properties.
+ * Ingen service worker, inget manifest, ingen Web Push. Se CLAUDE.md, "SMS-utskick".
  */
 export const Route = createFileRoute("/notiser")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Notiser" }] }),
+  head: () => ({ meta: [{ title: "SMS" }] }),
   component: NotiserPage,
 });
 
@@ -27,191 +29,223 @@ const btn = (kind: "primary" | "ghost", disabled?: boolean): React.CSSProperties
   border: kind === "primary" ? "none" : `1px solid ${C.border}`, background: kind === "primary" ? C.primary : "#fff", color: kind === "primary" ? "#fff" : C.text,
 });
 
-type Msg = { id: string; title: string; body: string; url: string | null; created_at: string };
-
-function urlBase64ToUint8Array(b64: string) {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
-
-async function call<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T & { error?: string }> {
-  const { data, error } = await supabase.functions.invoke("webpush", { body });
-  if (error) {
-    try {
-      const ctx = (error as { context?: Response }).context;
-      if (ctx) { const j = await ctx.json(); if (j?.error) return { error: String(j.error) } as T & { error?: string }; }
-    } catch { /* fall through */ }
-    return { error: "error" } as T & { error?: string };
-  }
-  return data as T & { error?: string };
-}
-
-function iosInfo() {
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const standalone = (navigator as unknown as { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
-  const m = ua.match(/OS (\d+)[_.](\d+)/);
-  const old = ios && !!m && (Number(m[1]) < 16 || (Number(m[1]) === 16 && Number(m[2]) < 4));
-  return { ios, standalone, old };
-}
+const call = <T = Record<string, unknown>,>(body: Record<string, unknown>) => smsCall<T>((b) => supabase.functions.invoke("sms", { body: b }), body);
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } },
+  del: (k: string) => { try { localStorage.removeItem(k); } catch { /* */ } },
+};
 
 function NotiserPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
-  const propertyId = params.get("forening") ?? "";
-  const openMsg = params.get("msg");
-  const [lang, setLang] = useState<Lang>(() => { try { const s = localStorage.getItem("notiser-lang") as Lang | null; if (s && s in STRINGS) return s; } catch { /* */ } return detectLang(); });
+  const unsubToken = params.get("avsluta");
+  const [lang, setLang] = useState<Lang>(() => { const s = store.get("notiser-lang") as Lang | null; return s && s in STRINGS ? s : detectLang(); });
   const t = STRINGS[lang];
   const dir = RTL.has(lang) ? "rtl" : "ltr";
-  useSetBrand({ id: propertyId });
-  const [trappa, setTrappa] = useState(() => { try { return localStorage.getItem(`notiser-trappa-${propertyId}`) ?? ""; } catch { return ""; } });
-  const [endpoint, setEndpoint] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [info, setInfo] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const env = useMemo(() => iosInfo(), []);
-  const supported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  const needsIosGuide = env.ios && !env.standalone;
 
-  const { data: prop } = useQuery({
-    queryKey: ["public-property-one", propertyId],
-    enabled: !!propertyId,
-    queryFn: async () => (await supabase.from("public_properties").select("id, name").eq("id", propertyId).maybeSingle()).data as { id: string; name: string } | null,
-  });
-
-  useEffect(() => { document.documentElement.dir = dir; document.documentElement.lang = lang; try { localStorage.setItem("notiser-lang", lang); } catch { /* */ } return () => { document.documentElement.dir = "ltr"; }; }, [dir, lang]);
-
-  // Manifest per förening: måste vara samma ursprung, så blob med absoluta adresser.
-  useEffect(() => {
-    if (!propertyId) return;
-    const origin = window.location.origin;
-    const manifest = {
-      name: prop?.name ?? "Notiser", short_name: (prop?.name ?? "Notiser").slice(0, 12), start_url: `${origin}/notiser?forening=${propertyId}`, scope: `${origin}/`,
-      display: "standalone", background_color: "#0e1f1a", theme_color: "#0e1f1a",
-      icons: [{ src: `${origin}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }, { src: `${origin}/icons/icon-512.png`, sizes: "512x512", type: "image/png" }],
-    };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
-    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    const prev = link?.getAttribute("href") ?? null;
-    link?.setAttribute("href", url);
-    return () => { if (prev) link?.setAttribute("href", prev); URL.revokeObjectURL(url); };
-  }, [propertyId, prop?.name]);
-
-  // Finns redan en prenumeration på den här enheten?
-  useEffect(() => {
-    if (!supported) return;
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(() => navigator.serviceWorker.ready).then((reg) => reg.pushManager.getSubscription()).then((s) => setEndpoint(s?.endpoint ?? null)).catch(() => { /* */ });
-  }, [supported]);
-
-  const loadMessages = useCallback(async () => {
-    if (!propertyId) return;
-    const r = await call<{ messages?: Msg[] }>({ action: "list", property_id: propertyId, lang, trappa: normalizeTrappa(trappa) });
-    if (r.messages) setMessages(r.messages);
-  }, [propertyId, lang, trappa]);
-  useEffect(() => { void loadMessages(); }, [loadMessages]);
-
-  const enable = async () => {
-    setErr(null); setInfo(null); setBusy(true);
-    try {
-      if (Notification.permission === "denied") throw new Error("denied");
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") throw new Error("denied");
-      const cfg = await call<{ public_key?: string }>({ action: "config" });
-      if (!cfg.public_key) throw new Error(cfg.error ?? "error");
-      const reg = await navigator.serviceWorker.ready;
-      const old = await reg.pushManager.getSubscription();
-      const sub = old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.public_key) }));
-      const j = sub.toJSON();
-      const r = await call({ action: "subscribe", property_id: propertyId, lang, trappa: normalizeTrappa(trappa), subscription: { endpoint: j.endpoint, keys: j.keys } });
-      if (r.error) throw new Error(r.error);
-      try { localStorage.setItem(`notiser-trappa-${propertyId}`, normalizeTrappa(trappa)); } catch { /* */ }
-      setEndpoint(sub.endpoint);
-    } catch (e) {
-      setErr((e as Error).message === "denied" ? t.denied : t.error);
-    } finally { setBusy(false); }
-  };
-  const disable = async () => {
-    setErr(null); setInfo(null); setBusy(true);
-    try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) { await call({ action: "unsubscribe", endpoint: sub.endpoint }); await sub.unsubscribe(); }
-      setEndpoint(null);
-    } catch { setErr(t.error); } finally { setBusy(false); }
-  };
-  const test = async () => {
-    if (!endpoint) return;
-    setErr(null); setInfo(null); setBusy(true);
-    const r = await call({ action: "test", endpoint });
-    setBusy(false);
-    if (r.error) { setErr(t.error); if (/gått ut|hittades inte/.test(r.error)) setEndpoint(null); } else setInfo(t.testSent);
-  };
-  // Språk/trappa ändrade medan notiser är på → uppdatera prenumerationen.
-  const resave = async () => {
-    setBusy(true); setErr(null); setInfo(null);
-    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
-    if (sub) { const j = sub.toJSON(); const r = await call({ action: "subscribe", property_id: propertyId, lang, trappa: normalizeTrappa(trappa), subscription: { endpoint: j.endpoint, keys: j.keys } }); if (r.error) setErr(t.error); else { setInfo(t.saved); void loadMessages(); } }
-    setBusy(false);
-  };
-
-  const fmt = (s: string) => new Date(s).toLocaleString(lang === "sv" ? "sv-SE" : lang, { dateStyle: "medium", timeStyle: "short" });
+  useEffect(() => { document.documentElement.dir = dir; document.documentElement.lang = lang; store.set("notiser-lang", lang); return () => { document.documentElement.dir = "ltr"; }; }, [dir, lang]);
 
   return (
     <div style={shellStyle} dir={dir}>
-      <div style={{ width: "min(600px, 100%)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0", gap: 20, minWidth: 0 }}>
-        <PublicBrand />
-        <div style={cardStyle}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-            <h1 style={{ fontFamily: "Outfit, sans-serif", fontSize: 22, margin: 0, color: C.text }}>{t.title}</h1>
-            <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)} style={{ ...inputStyle, width: "auto", height: 36, fontSize: 14 }}>
-              {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
-            </select>
-          </div>
-          <p style={{ margin: 0, color: C.secondary, lineHeight: 1.5 }}>{t.intro}</p>
-
-          {!propertyId || (prop === null) ? <p style={{ color: C.error, margin: 0 }}>{t.error}</p> : endpoint ? (
-            <div style={{ display: "grid", gap: 10 }}>
-              <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 8, padding: 12, fontWeight: 600, color: "#2d6a24" }}>✓ {t.on}</div>
-              <label style={{ fontSize: 13, color: C.secondary }}>{t.trappaLabel}
-                <input inputMode="numeric" value={trappa} onChange={(e) => setTrappa(normalizeTrappa(e.target.value))} placeholder={t.trappaHint} style={{ ...inputStyle, marginTop: 4 }} />
-              </label>
-              <button style={btn("ghost", busy)} disabled={busy} onClick={resave}>{t.save}</button>
-              <button style={btn("ghost", busy)} disabled={busy} onClick={test}>{t.test}</button>
-              <button style={btn("ghost", busy)} disabled={busy} onClick={disable}>{t.disable}</button>
-            </div>
-          ) : env.old ? <p style={{ margin: 0, color: C.error }}>{t.iosOld}</p>
-            : needsIosGuide ? (
-              <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 8, padding: 14 }}>
-                <strong>{t.iosTitle}</strong>
-                <ol style={{ margin: "8px 0 0", paddingInlineStart: 22, lineHeight: 1.7 }}>{t.iosSteps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-              </div>
-            ) : !supported ? <p style={{ margin: 0, color: C.error }}>{t.unsupported}</p> : (
-              <div style={{ display: "grid", gap: 10 }}>
-                <label style={{ fontSize: 13, color: C.secondary }}>{t.scope} — {t.trappaLabel}
-                  <input inputMode="numeric" value={trappa} onChange={(e) => setTrappa(normalizeTrappa(e.target.value))} placeholder={t.trappaHint} style={{ ...inputStyle, marginTop: 4 }} />
-                </label>
-                <div style={{ fontSize: 12.5, color: C.secondary }}>{trappa ? "" : t.scopeAll}</div>
-                <button style={btn("primary", busy)} disabled={busy} onClick={enable}>{busy ? t.enabling : t.enable}</button>
-              </div>
-            )}
-          {err && <div role="alert" style={{ color: C.error, fontSize: 14 }}>{err}</div>}
-          {info && <div style={{ color: "#2d6a24", fontSize: 14 }}>{info}</div>}
-          <p style={{ margin: 0, fontSize: 12.5, color: C.secondary, lineHeight: 1.5 }}>{t.privacy}</p>
-        </div>
-
-        <div style={cardStyle}>
-          <h2 style={{ fontFamily: "Outfit, sans-serif", fontSize: 18, margin: 0 }}>{t.recent}</h2>
-          {messages.length === 0 ? <div style={{ color: C.secondary }}>{t.none}</div> : messages.map((m) => (
-            <div key={m.id} style={{ borderTop: `1px solid ${C.border}`, paddingTop: 10, background: m.id === openMsg ? C.accentBg : undefined }}>
-              <div style={{ fontWeight: 600 }}>{m.title}</div>
-              <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.5, margin: "4px 0" }}>{m.body}</div>
-              {m.url && <a href={m.url} target="_blank" rel="noopener noreferrer" style={{ color: C.primary, wordBreak: "break-all" }}>{m.url}</a>}
-              <div style={{ fontSize: 12, color: C.secondary }}>{fmt(m.created_at)}</div>
-            </div>
-          ))}
-        </div>
+      <div style={{ width: "min(560px, 100%)", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 0", gap: 20, minWidth: 0 }}>
+        {unsubToken ? <UnsubscribePage token={unsubToken} lang={lang} setLang={setLang} /> : <RegisterPage initialId={params.get("forening") ?? ""} lang={lang} setLang={setLang} />}
       </div>
     </div>
+  );
+}
+
+function LangSelect({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  return (
+    <select aria-label={STRINGS[lang].language} value={lang} onChange={(e) => setLang(e.target.value as Lang)} style={{ ...inputStyle, width: "auto", height: 36, fontSize: 14 }}>
+      {LANGS.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+    </select>
+  );
+}
+
+function Head({ title, lang, setLang }: { title: string; lang: Lang; setLang: (l: Lang) => void }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+      <h1 style={{ fontFamily: "Outfit, sans-serif", fontSize: 22, margin: 0, color: C.text }}>{title}</h1>
+      <LangSelect lang={lang} setLang={setLang} />
+    </div>
+  );
+}
+
+function RegisterPage({ initialId, lang, setLang }: { initialId: string; lang: Lang; setLang: (l: Lang) => void }) {
+  const t = STRINGS[lang];
+  const listQ = useQuery({
+    queryKey: ["public-properties-sms"],
+    queryFn: async () => ((await supabase.from("public_properties").select("id, name").order("name")).data ?? []) as Array<{ id: string; name: string }>,
+  });
+  const list = listQ.data ?? [];
+  const [picked, setPicked] = useState("");
+  // Länken styr; finns bara en förening väljs den automatiskt; annars den man senast använde.
+  const propertyId = initialId || picked || (list.length === 1 ? list[0].id : "") || store.get("notiser-forening") || "";
+  const prop = list.find((p) => p.id === propertyId);
+  useSetBrand({ id: propertyId, name: prop ? stripOrgNr(prop.name) : undefined });
+  useEffect(() => { if (propertyId) store.set("notiser-forening", propertyId); }, [propertyId]);
+
+  const cfgQ = useQuery({
+    queryKey: ["sms-config", propertyId], enabled: !!propertyId,
+    queryFn: () => call<{ name?: string; enabled?: boolean }>({ action: "config", property_id: propertyId }),
+  });
+  const name = stripOrgNr(cfgQ.data?.name ?? prop?.name ?? "");
+
+  const tokenKey = `notiser-token-${propertyId}`;
+  const [token, setToken] = useState<string | null>(null);
+  const [step, setStep] = useState<"form" | "code" | "done">("form");
+  const [phone, setPhone] = useState("");
+  const [trappa, setTrappa] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [stoppedNow, setStoppedNow] = useState(false);
+
+  // Är den här enheten redan registrerad?
+  useEffect(() => {
+    if (!propertyId) return;
+    const saved = store.get(tokenKey);
+    if (!saved) return;
+    void call<{ status?: string }>({ action: "status", token: saved }).then((r) => {
+      if (r.status === "active") { setToken(saved); setStep("done"); } else store.del(tokenKey);
+    });
+  }, [propertyId, tokenKey]);
+
+  const msg = (code?: string) => ({ phone: t.errPhone, wrong: t.errWrong, expired: t.errExpired, attempts: t.errAttempts, rate: t.errRate, wait: t.errRate, disabled: t.errDisabled, consent: t.errConsent } as Record<string, string>)[code ?? ""] ?? t.error;
+
+  const sendCode = async () => {
+    setErr(null);
+    if (!normalizePhone(phone)) return setErr(t.errPhone);
+    if (!consent) return setErr(t.errConsent);
+    setBusy(true);
+    const r = await call<{ already?: boolean }>({ action: "register", property_id: propertyId, phone, trappa: normalizeTrappa(trappa), lang, consent: true, website: "" });
+    setBusy(false);
+    if (r.error) return setErr(msg(r.code));
+    if (r.already) { setErr(null); setStep("done"); setToken(null); return; }
+    setCode(""); setStep("code");
+  };
+  const verify = async () => {
+    setErr(null); setBusy(true);
+    const r = await call<{ token?: string }>({ action: "verify", property_id: propertyId, phone, code });
+    setBusy(false);
+    if (r.error || !r.token) return setErr(msg(r.code));
+    store.set(tokenKey, r.token); setToken(r.token); setStep("done");
+  };
+  const stop = async () => {
+    if (!token) return;
+    setErr(null); setBusy(true);
+    const r = await call({ action: "unsubscribe", token });
+    setBusy(false);
+    if (r.error) return setErr(t.error);
+    store.del(tokenKey); setToken(null); setStoppedNow(true); setStep("form"); setPhone(""); setConsent(false);
+  };
+
+  const noProp = !propertyId && list.length > 1;
+  const disabled = cfgQ.data && cfgQ.data.enabled === false;
+
+  return (
+    <>
+      <PublicBrand hideOrgNr />
+      <div style={cardStyle}>
+        <Head title={t.title} lang={lang} setLang={setLang} />
+        {name && <div style={{ color: C.secondary, fontWeight: 600 }}>{name}</div>}
+
+        {noProp ? (
+          <label style={{ fontSize: 13, color: C.secondary }}>{t.chooseForening}
+            <select value={picked} onChange={(e) => setPicked(e.target.value)} style={{ ...inputStyle, marginTop: 4 }}>
+              <option value="">—</option>
+              {list.map((p) => <option key={p.id} value={p.id}>{stripOrgNr(p.name)}</option>)}
+            </select>
+          </label>
+        ) : !propertyId && !listQ.isLoading ? <p style={{ color: C.error, margin: 0 }}>{t.noForening}</p>
+        : disabled ? <p style={{ color: C.error, margin: 0 }}>{t.errDisabled}</p>
+        : step === "done" ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 8, padding: 12, color: "#2d6a24" }}>
+              <div style={{ fontWeight: 700 }}>✓ {t.registered}</div>
+              <div style={{ marginTop: 4 }}>{t.registeredText}</div>
+            </div>
+            {token && <button style={btn("ghost", busy)} disabled={busy} onClick={stop}>{busy ? t.stopping : t.stop}</button>}
+          </div>
+        ) : step === "code" ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            <strong>{t.codeTitle}</strong>
+            <div style={{ color: C.secondary }}>{t.codeSent} <span dir="ltr" style={{ fontWeight: 600, color: C.text }}>{normalizePhone(phone)}</span></div>
+            <input aria-label={t.codeLabel} inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" style={{ ...inputStyle, letterSpacing: 6, textAlign: "center", fontSize: 22 }} />
+            <button style={btn("primary", busy || code.length !== 6)} disabled={busy || code.length !== 6} onClick={verify}>{busy ? t.verifying : t.verify}</button>
+            <div style={{ display: "flex", gap: 10, justifyContent: "space-between", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => { setErr(null); setStep("form"); }} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontSize: 14, padding: 0 }}>{t.wrongNumber}</button>
+              <button type="button" onClick={sendCode} disabled={busy} style={{ background: "none", border: "none", color: C.primary, cursor: "pointer", fontSize: 14, padding: 0 }}>{t.resend}</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 12 }}>
+            {stoppedNow ? <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 8, padding: 12, color: "#2d6a24" }}>{t.stopped}</div> : <p style={{ margin: 0, color: C.secondary, lineHeight: 1.5 }}>{t.intro}</p>}
+            <label style={{ fontSize: 13, color: C.secondary }}>{t.phoneLabel}
+              <input type="tel" inputMode="tel" autoComplete="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.phoneHint} style={{ ...inputStyle, marginTop: 4 }} />
+            </label>
+            <label style={{ fontSize: 13, color: C.secondary }}>{t.trappaLabel}
+              <input inputMode="numeric" value={trappa} onChange={(e) => setTrappa(normalizeTrappa(e.target.value))} placeholder={t.trappaHint} style={{ ...inputStyle, marginTop: 4 }} />
+            </label>
+            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13.5, color: C.text, lineHeight: 1.5 }}>
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }} />
+              <span>{t.consent}</span>
+            </label>
+            <button style={btn("primary", busy)} disabled={busy} onClick={sendCode}>{busy ? t.sending : t.sendCode}</button>
+          </div>
+        )}
+        {err && <div role="alert" style={{ color: C.error, fontSize: 14 }}>{err}</div>}
+      </div>
+    </>
+  );
+}
+
+function UnsubscribePage({ token, lang, setLang }: { token: string; lang: Lang; setLang: (l: Lang) => void }) {
+  const t = STRINGS[lang];
+  const [state, setState] = useState<"loading" | "ask" | "done" | "invalid" | "already">("loading");
+  const [propertyId, setPropertyId] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useSetBrand({ id: propertyId, name: name || undefined });
+
+  useEffect(() => {
+    void call<{ status?: string; lang?: Lang; property_id?: string; name?: string }>({ action: "status", token }).then((r) => {
+      if (r.error) return setState("invalid");
+      setPropertyId(r.property_id ?? ""); setName(r.name ?? "");
+      if (r.lang && r.lang in STRINGS && !store.get("notiser-lang")) setLang(r.lang);
+      setState(r.status === "stopped" ? "already" : "ask");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  // Ett eget knapptryck krävs: länkar i SMS förhandshämtas ibland, och en GET får aldrig avsluta av sig själv.
+  const stop = async () => {
+    setBusy(true); setErr(null);
+    const r = await call({ action: "unsubscribe", token });
+    setBusy(false);
+    if (r.error) return setErr(t.error);
+    setState("done");
+  };
+
+  return (
+    <>
+      <PublicBrand hideOrgNr />
+      <div style={cardStyle}>
+        <Head title={t.unsubTitle} lang={lang} setLang={setLang} />
+        {name && <div style={{ color: C.secondary, fontWeight: 600 }}>{name}</div>}
+        {state === "loading" ? null : state === "invalid" ? <p style={{ margin: 0, color: C.error }}>{t.unsubInvalid}</p>
+          : state === "already" ? <p style={{ margin: 0 }}>{t.unsubAlready}</p>
+          : state === "done" ? <div style={{ background: C.accentBg, border: `1px solid ${C.accentBorder}`, borderRadius: 8, padding: 12, color: "#2d6a24" }}>{t.stopped}</div>
+          : (
+            <div style={{ display: "grid", gap: 12 }}>
+              <p style={{ margin: 0 }}>{t.unsubText}</p>
+              <button style={btn("primary", busy)} disabled={busy} onClick={stop}>{busy ? t.stopping : t.stop}</button>
+            </div>
+          )}
+        {err && <div role="alert" style={{ color: C.error, fontSize: 14 }}>{err}</div>}
+      </div>
+    </>
   );
 }

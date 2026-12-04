@@ -99,6 +99,7 @@ const MEDARBETARE_DENIED = [
   "/entreprenorer",
   "/personal",
   "/fakturering",
+  "/sms-underlag",
   "/hemsidechatt",
   "/properties/new",
   "/fastigheter/new",
