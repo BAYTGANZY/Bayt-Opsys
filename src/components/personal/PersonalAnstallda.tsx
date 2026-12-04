@@ -8,7 +8,7 @@ import { printContract } from "@/lib/personal-print";
 import { AnstalldMeddelande } from "./AnstalldMeddelande";
 import { Chip, Field, Notice, P, btn, card, grid, inp } from "./ui";
 
-const blank = (): Partial<Employee> => ({ full_name: "", employment_type: "tillsvidare", pay_type: "manadslon", vacation_days: 25, active: true, notice_period: "Enligt lag (LAS) och eventuellt kollektivavtal", pay_day: "25:e varje månad" });
+const blank = (): Partial<Employee> => ({ full_name: "", employment_type: "tillsvidare", pay_type: "manadslon", vacation_days: "25", active: true, notice_period: "Enligt lag (LAS) och eventuellt kollektivavtal", pay_day: "25:e varje månad" });
 
 /** Personalregistret: allt som ett anställningsavtal innehåller, och utskrift av avtalet för underskrift. Bara admin ser den här fliken. */
 export function PersonalAnstallda({ employees, company }: { employees: Employee[]; company: Company | null }) {
@@ -204,13 +204,14 @@ export function PersonalAnstallda({ employees, company }: { employees: Employee[
               <Field label="Löneform"><select style={inp} value={f.pay_type ?? "manadslon"} onChange={(e) => set("pay_type", e.target.value)}><option value="manadslon">Månadslön</option><option value="timlon">Timlön</option></select></Field>
               <Field label="Lön (kr)"><input {...num("pay_amount")} /></Field>
               <Field label="Löneutbetalning"><input {...txt("pay_day")} /></Field>
-              <Field label="Semesterdagar"><input {...num("vacation_days")} /></Field>
+              <Field label="Semester" hint="Skriv antal dagar eller text, t.ex. 25 eller Enligt kollektivavtal."><input {...txt("vacation_days")} /></Field>
               <Field label="Uppsägningstid"><input {...txt("notice_period")} /></Field>
               <Field label="Kollektivavtal"><input {...txt("collective_agreement")} /></Field>
               <Field label="Försäkringar / pension"><input {...txt("insurance")} /></Field>
               <Field label="Bankkonto för lön"><input {...txt("bank_account")} /></Field>
             </div>
-            <div style={{ marginTop: 14 }}><Field label="Interna anteckningar" hint="Skrivs inte ut i avtalet."><textarea style={{ ...inp, height: 70, padding: 10, fontFamily: "inherit" }} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value || null)} /></Field></div>
+            <div style={{ marginTop: 14 }}><Field label="Anteckningar till avtalet" hint="Skrivs ut i avtalet och syns för den anställde i stämpelappen."><textarea style={{ ...inp, height: 90, padding: 10, fontFamily: "inherit" }} value={f.contract_notes ?? ""} onChange={(e) => set("contract_notes", e.target.value || null)} /></Field></div>
+            <div style={{ marginTop: 14 }}><Field label="Interna anteckningar" hint="Bara för er. Skrivs inte ut och syns inte för den anställde."><textarea style={{ ...inp, height: 70, padding: 10, fontFamily: "inherit" }} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value || null)} /></Field></div>
             <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 14, fontSize: 14 }}><input type="checkbox" checked={f.active ?? true} onChange={(e) => set("active", e.target.checked)} /> Aktiv anställd (avmarkera när anställningen avslutats — tidigare tider ligger kvar)</label>
           </div>
 

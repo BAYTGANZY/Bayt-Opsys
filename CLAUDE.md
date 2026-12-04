@@ -438,3 +438,6 @@ Klientkrav: den som fyller i en felanmälan för Brf RTB ska se att formuläret 
 
 ## Synpunkter: bilagor (2026-12-03)
 `/lamna-synpunkt` har fältet "Bifoga bilder eller filer" (≤ 8 filer / 20 MB, pdf/bild/Word/Excel, base64 i anropet som i `submit-andrahand`). `submit-synpunkt` sparar dem i privat bucket `member-feedback` och tabellen `member_feedback_files` (`supabase-functions/synpunkter-bilagor.sql`, **körs för hand**). Saknas tabell/bucket sparas meddelandet ändå och svaret har `files_skipped`. `/synpunkter` visar bilagorna som knappar (signerad länk 600 s); läsfel sväljs. Personalmejlet listar bilagornas namn. Läsning: admin, medarbetare, styrelse i egen förening; bara admin raderar.
+
+## Avtal: semester som fritext + anteckningar till avtalet (2026-12-04)
+`employees.vacation_days` är **text** (`supabase-functions/avtal-semester-anteckningar.sql`, körs för hand): siffror ger "N dagar per semesterår, enligt semesterlagen" i utskriften (`vacationText`), annan text skrivs ut ordagrant. Nytt `employees.contract_notes` ("Anteckningar till avtalet"): skrivs ut som avsnitt 5 *Övrigt* och visas för den anställde under Mer i `/stampla` (employee-läsningen är `select("*")` på grund av den handkörda kolumnen). `notes` är kvar som **interna** anteckningar — aldrig utskrivna, aldrig synliga för den anställde.

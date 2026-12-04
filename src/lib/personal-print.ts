@@ -88,8 +88,9 @@ export function printContract(e: Employee, c: Company | null): boolean {
 <div class="c-sub">Anställningsbevis enligt lagen (1982:80) om anställningsskydd och lagen (1999:678) om anställningsbevis</div>
 ${sec(1, "Parter", `${row("Arbetsgivare", `${coName}${c?.org_number ? `, org.nr ${c.org_number}` : ""}`)}${row("Arbetstagare", e.full_name)}${row("Personnummer", e.personnummer)}${row("Adress", addr)}${row("Telefon / e-post", [e.phone, e.email].filter(Boolean).join(" · "))}`)}
 ${sec(2, "Anställningen", `${row("Anställningsform", employmentLabel(e.employment_type))}${row("Tillträdesdag", longDate(e.start_date))}${isTemp ? row("Anställningen upphör", e.end_date ? longDate(e.end_date) : "enligt överenskommelse") : ""}${e.employment_type === "provanstallning" || e.probation_months ? row("Provanställning", e.probation_months ? `${e.probation_months} månader` : "ja") : ""}${row("Befattning", e.title)}${row("Arbetsuppgifter", e.duties)}${row("Arbetsställe", e.workplace || c?.workplace || coName)}`)}
-${sec(3, "Arbetstid, lön och semester", `${row("Arbetstid", e.hours_per_week == null ? null : `${e.hours_per_week} timmar per vecka, enligt schema`)}${row("Lön", pay)}${row("Löneutbetalning", e.pay_day)}${row("Semester", e.vacation_days == null ? null : `${e.vacation_days} dagar per semesterår, enligt semesterlagen`)}`)}
+${sec(3, "Arbetstid, lön och semester", `${row("Arbetstid", e.hours_per_week == null ? null : `${e.hours_per_week} timmar per vecka, enligt schema`)}${row("Lön", pay)}${row("Löneutbetalning", e.pay_day)}${row("Semester", vacationText(e.vacation_days))}`)}
 ${sec(4, "Villkor i övrigt", `${row("Uppsägningstid", e.notice_period || "Enligt lag (LAS) och eventuellt kollektivavtal")}${row("Kollektivavtal", e.collective_agreement || "Inget kollektivavtal tillämpas")}${row("Försäkringar / pension", e.insurance)}${row("Tidrapportering", "Arbetstiden registreras i BAYT:s plattform genom in- och utstämpling")}`)}
+${e.contract_notes && e.contract_notes.trim() ? sec(5, "Övrigt", row("Anteckningar", e.contract_notes)) : ""}
 <div class="c-note"><b>Personuppgifter.</b> Arbetsgivaren behandlar arbetstagarens personuppgifter för att administrera anställningen, löneutbetalning och tidrapportering. Närmare information lämnas av arbetsgivaren.</div>
 <p style="margin:14px 0 0">Detta avtal är upprättat i två exemplar, varav parterna tagit var sitt.</p>
 <div class="c-sign">
@@ -98,6 +99,13 @@ ${sec(4, "Villkor i övrigt", `${row("Uppsägningstid", e.notice_period || "Enli
 </div></div>
 <div class="c-foot"><span>${esc(coName)} · Anställningsavtal ${esc(e.full_name)}</span><span>Utskrivet ${esc(new Date().toLocaleDateString("sv-SE"))}</span></div>`;
   return openPrint(`Anställningsavtal – ${e.full_name}`, body, CONTRACT_CSS);
+}
+
+/** Bara siffror ger meningen "N dagar per semesterår"; annan text skrivs ut som den är. */
+function vacationText(v: string | number | null | undefined): string | null {
+  const t = v == null ? "" : String(v).trim();
+  if (!t) return null;
+  return /^\d+([.,]\d+)?$/.test(t) ? `${t} dagar per semesterår, enligt semesterlagen` : t;
 }
 
 export type ReportOpts = {

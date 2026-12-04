@@ -87,9 +87,9 @@ function StamplaPage() {
       const id = await supabase.rpc("my_employee_id");
       if (id.error) throw id.error;
       if (!id.data) return null;
-      const { data, error } = await supabase.from("employees").select("id, full_name, title, hours_per_week").eq("id", id.data as string).maybeSingle();
+      const { data, error } = await supabase.from("employees").select("*").eq("id", id.data as string).maybeSingle();
       if (error) throw error;
-      return data as Pick<Employee, "id" | "full_name" | "title" | "hours_per_week"> | null;
+      return data as Employee | null;
     },
   });
   const eid = empQ.data?.id;
@@ -386,6 +386,12 @@ function StamplaPage() {
 
       {tab === "mer" && (
         <div style={{ ...cardS(), marginTop: 4 }}>
+          {empQ.data?.contract_notes?.trim() && (
+            <div style={{ background: C.soft, borderRadius: 12, padding: "12px 14px", marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, marginBottom: 6 }}>Anteckningar från arbetsgivaren</div>
+              <div style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", color: C.ink }}>{empQ.data.contract_notes}</div>
+            </div>
+          )}
           <div style={{ fontWeight: 600, marginBottom: 8 }}>Tema</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
             {Object.entries(THEMES).map(([k, t]) => (

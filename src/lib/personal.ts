@@ -23,13 +23,14 @@ export type Employee = {
   pay_type: string;
   pay_amount: number | null;
   pay_day: string | null;
-  vacation_days: number | null;
+  vacation_days: string | number | null; // fritext sedan 2026-12-04 (kolumnen var tidigare int)
   notice_period: string | null;
   collective_agreement: string | null;
   insurance: string | null;
   bank_account: string | null;
   emergency_contact: string | null;
   notes: string | null;
+  contract_notes?: string | null; // skrivs ut i avtalet och syns för den anställde
   active: boolean;
   contract_signed_at: string | null;
 };
