@@ -63,3 +63,5 @@ export const STAMPLA_NAV_ICON: NavIcon = icon("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-
 
 /** Två personer med klocka: Personal & tid (admin). */
 export const PERSONAL_NAV_ICON: NavIcon = icon("M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11z", "M3 19.5c0-3 2.7-5 6-5s6 2 6 5", "M17.5 9.5a2.6 2.6 0 1 0 0-5.2", "M18.5 14.6c1.7.5 2.9 1.9 2.9 4.2");
+
+export const NOTISER_NAV_ICON: NavIcon = icon("M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15z", "M10 20.5a2 2 0 0 0 4 0");

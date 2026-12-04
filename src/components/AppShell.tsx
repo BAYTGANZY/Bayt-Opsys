@@ -37,7 +37,7 @@ import { useMyArenden } from "@/hooks/useMyArenden";
 import { TEKNIK_NAV_ICON } from "@/lib/teknik-config";
 import {
   EKONOMI_NAV_ICON, EKONOMI_OVERSIKT_NAV_ICON, BUDGET_NAV_ICON, UNDERHALL_NAV_ICON, HEMSIDA_NAV_ICON,
-  ANDRAHAND_NAV_ICON, PARKERING_NAV_ICON, TVATTSTUGA_NAV_ICON, SYNPUNKTER_NAV_ICON, ENTREPRENOR_NAV_ICON, KONTAKT_NAV_ICON, STAMPLA_NAV_ICON, PERSONAL_NAV_ICON,
+  ANDRAHAND_NAV_ICON, PARKERING_NAV_ICON, TVATTSTUGA_NAV_ICON, SYNPUNKTER_NAV_ICON, NOTISER_NAV_ICON, ENTREPRENOR_NAV_ICON, KONTAKT_NAV_ICON, STAMPLA_NAV_ICON, PERSONAL_NAV_ICON,
 } from "@/lib/nav-icons";
 import { PRESENTATION_NAV_ICON } from "@/lib/presentation-config";
 import { useWebchatBadge } from "@/hooks/useWebchatBadge";
@@ -116,6 +116,7 @@ const SECTIONS: NavSection[] = [
     label: "Kommunikation",
     items: [
       { to: "/chatt", label: "Chatt", icon: Chatting01Icon },
+      { to: "/notiser-admin", label: "Notiser", icon: NOTISER_NAV_ICON },
       { to: "/hemsidechatt", label: "Hemsidechatt", icon: HEMSIDA_NAV_ICON },
     ],
   },
