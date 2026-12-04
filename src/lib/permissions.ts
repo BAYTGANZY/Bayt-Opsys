@@ -48,6 +48,7 @@ const STYRELSE_ROUTES = [
   "/parkering",
   "/tvattstuga",
   "/synpunkter",
+  "/notiser-admin",
   "/ekonomi-oversikt",
   "/ekonomi-budget",
   "/objects",
