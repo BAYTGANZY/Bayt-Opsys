@@ -19,6 +19,18 @@
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.json" />
+    <script>
+      // /notiser är föreningens egen sida, inte BAYT:s app: egen manifest, ikon och titel redan innan React startar.
+      if (/^\/notiser\/?$/.test(location.pathname)) {
+        document.title = "Notiser";
+        document.querySelector('link[rel="manifest"]').setAttribute("href", "/notiser.webmanifest");
+        document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.remove(); });
+        var a = document.querySelector('link[rel="apple-touch-icon"]');
+        if (a) a.setAttribute("href", "/icons/notiser-192.png");
+        var t = document.querySelector('meta[name="theme-color"]');
+        if (t) t.setAttribute("content", "#15332c");
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

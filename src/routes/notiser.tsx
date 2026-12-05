@@ -14,7 +14,7 @@ import { detectLang, LANGS, RTL, STRINGS, type Lang } from "@/lib/notiser-i18n";
  */
 export const Route = createFileRoute("/notiser")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Notiser" }] }),
+  head: () => ({ meta: [{ title: "Notiser" }] }), // titeln byts till föreningens namn när den är läst
   component: NotiserPage,
 });
 
@@ -58,7 +58,13 @@ function iosInfo() {
 
 function NotiserPage() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
-  const propertyId = params.get("forening") ?? "";
+  const propertyId = useMemo(() => {
+    const fromUrl = params.get("forening");
+    try {
+      if (fromUrl) { localStorage.setItem("notiser-forening", fromUrl); return fromUrl; }
+      return localStorage.getItem("notiser-forening") ?? "";
+    } catch { return fromUrl ?? ""; }
+  }, [params]);
   const openMsg = params.get("msg");
   const [lang, setLang] = useState<Lang>(() => { try { const s = localStorage.getItem("notiser-lang") as Lang | null; if (s && s in STRINGS) return s; } catch { /* */ } return detectLang(); });
   const t = STRINGS[lang];
@@ -77,26 +83,44 @@ function NotiserPage() {
   const { data: prop } = useQuery({
     queryKey: ["public-property-one", propertyId],
     enabled: !!propertyId,
-    queryFn: async () => (await supabase.from("public_properties").select("id, name").eq("id", propertyId).maybeSingle()).data as { id: string; name: string } | null,
+    queryFn: async () => {
+      const a = await supabase.from("public_properties").select("id, name, logo_data").eq("id", propertyId).maybeSingle();
+      if (!a.error) return a.data as { id: string; name: string; logo_data?: string | null } | null;
+      return (await supabase.from("public_properties").select("id, name").eq("id", propertyId).maybeSingle()).data as { id: string; name: string; logo_data?: string | null } | null; // kolumnen saknas
+    },
   });
 
   useEffect(() => { document.documentElement.dir = dir; document.documentElement.lang = lang; try { localStorage.setItem("notiser-lang", lang); } catch { /* */ } return () => { document.documentElement.dir = "ltr"; }; }, [dir, lang]);
 
-  // Manifest per förening: måste vara samma ursprung, så blob med absoluta adresser.
+  // Sidan ska se ut som föreningens egen: titel, ikon och appnamn = föreningens, aldrig BAYT.
   useEffect(() => {
-    if (!propertyId) return;
+    if (!propertyId || !prop?.name) return;
     const origin = window.location.origin;
+    const logo = prop.logo_data && prop.logo_data.startsWith("data:image/") ? prop.logo_data : null;
+    document.title = prop.name;
+    const setMeta = (name: string, content: string) => {
+      let m = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+      if (!m) { m = document.createElement("meta"); m.name = name; document.head.appendChild(m); }
+      m.content = content;
+    };
+    setMeta("apple-mobile-web-app-title", prop.name);
+    setMeta("application-name", prop.name);
+    setMeta("apple-mobile-web-app-capable", "yes");
+    const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    const prevTouch = touch?.getAttribute("href") ?? null;
+    if (touch && logo) touch.setAttribute("href", logo);
+    const icons = logo
+      ? [{ src: logo, sizes: "192x192", type: logo.slice(5, logo.indexOf(";")) }, { src: logo, sizes: "512x512", type: logo.slice(5, logo.indexOf(";")) }]
+      : [{ src: `${origin}/icons/notiser-192.png`, sizes: "192x192", type: "image/png" }, { src: `${origin}/icons/notiser-512.png`, sizes: "512x512", type: "image/png" }];
     const manifest = {
-      name: prop?.name ?? "Notiser", short_name: (prop?.name ?? "Notiser").slice(0, 12), start_url: `${origin}/notiser?forening=${propertyId}`, scope: `${origin}/`,
-      display: "standalone", background_color: "#0e1f1a", theme_color: "#0e1f1a",
-      icons: [{ src: `${origin}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }, { src: `${origin}/icons/icon-512.png`, sizes: "512x512", type: "image/png" }],
+      name: prop.name, short_name: prop.name.slice(0, 12), start_url: `${origin}/notiser?forening=${propertyId}`, scope: `${origin}/`,
+      display: "standalone", background_color: "#15332c", theme_color: "#15332c", icons,
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    const prev = link?.getAttribute("href") ?? null;
     link?.setAttribute("href", url);
-    return () => { if (prev) link?.setAttribute("href", prev); URL.revokeObjectURL(url); };
-  }, [propertyId, prop?.name]);
+    return () => { if (touch && prevTouch) touch.setAttribute("href", prevTouch); URL.revokeObjectURL(url); };
+  }, [propertyId, prop?.name, prop?.logo_data]);
 
   // Finns redan en prenumeration på den här enheten?
   useEffect(() => {
