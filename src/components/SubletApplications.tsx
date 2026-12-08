@@ -337,12 +337,20 @@ function AppCard({ a, files, clashes, propertyName, onDecided }: { a: App; files
         </div>
       )}
       {files.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {files.map((f) => (
-            <button key={f.id} type="button" onClick={() => openFile(f)} style={{ ...btn("plain"), height: 32, fontSize: 13 }}>
-              {f.file_name}
-            </button>
-          ))}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gap: 8 }}>
+          {files.map((f) => {
+            // Legitimationerna namnges "Legitimation sökande - <filnamn>": visa rollen som rubrik och filnamnet litet under.
+            const m = f.file_name.match(/^(Legitimation (?:sökande|hyresgäst)) - (.*)$/);
+            const title = m ? m[1] : f.file_name;
+            const sub = m ? m[2] : "";
+            return (
+              <button key={f.id} type="button" onClick={() => openFile(f)} title={f.file_name}
+                style={{ ...btn("plain"), height: "auto", minHeight: 44, padding: "8px 12px", display: "grid", gap: 2, textAlign: "left", justifyItems: "start", minWidth: 0, lineHeight: 1.3 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: INK, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: m ? "normal" : "nowrap" }}>{m ? `🪪 ${title}` : title}</span>
+                {sub && <span style={{ fontSize: 12, fontWeight: 400, color: MUTED, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
       {!canDecide && (
