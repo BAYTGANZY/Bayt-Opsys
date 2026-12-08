@@ -95,7 +95,8 @@ function ParkeringKoPage() {
 function NyAnmalan({ presetProperty }: { presetProperty: string }) {
   const [propertyId, setPropertyId] = useState(presetProperty);
   useSetBrand({ id: propertyId });
-  const [kind, setKind] = useState("parkering");
+  // Föreningen har bara parkeringsplatser (inga garage) — typen väljs inte längre av den som anmäler sig.
+  const kind = "parkering";
   const [apartmentNumber, setApartmentNumber] = useState("");
   const [trappa, setTrappa] = useState("");
   const [name, setName] = useState("");
@@ -190,14 +191,6 @@ function NyAnmalan({ presetProperty }: { presetProperty: string }) {
             </select>
           )}
         </Field>
-        <Field label="Jag vill ha">
-          <select style={inputStyle} value={kind} onChange={(e) => setKind(e.target.value)}>
-            {KINDS.map((k) => (
-              <option key={k.key} value={k.key}>{k.label}</option>
-            ))}
-          </select>
-        </Field>
-
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 14 }}>
           <Field label="Lägenhetsnummer">
             <input style={inputStyle} inputMode="numeric" placeholder="T.ex. 1203" value={apartmentNumber} onChange={(e) => setApartmentNumber(normalizeApartmentNumber(e.target.value))} />

@@ -324,7 +324,7 @@ function ParkeringPage() {
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {KINDS.map((k) => {
+          {KINDS.filter((k) => k.key !== "garage" || all.some((e) => e.kind === "garage")).map((k) => {
             const n = all.filter((e) => e.kind === k.key && (e.status === "vantar" || e.status === "erbjuden")).length;
             return (
               <button key={k.key} type="button" onClick={() => setKind(k.key)} style={{ height: 34, padding: "0 14px", borderRadius: 999, font: "inherit", fontSize: 13, fontWeight: 600, cursor: "pointer", border: `1px solid ${kind === k.key ? INK : LINE}`, background: kind === k.key ? INK : "#fff", color: kind === k.key ? "#fff" : MUTED }}>
@@ -423,7 +423,7 @@ function EntryForm({ propertyId, kind, initial, existing, onDone, onCancel }: { 
       <strong style={{ color: INK }}>{initial ? `Ändra ${initial.name}` : "Lägg till i kön"}</strong>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
         <select className="pk-input" value={k} onChange={(e) => setK(e.target.value as Entry["kind"])} aria-label="Typ">
-          {KINDS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+          {KINDS.filter((x) => x.key !== "garage" || k === "garage").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
         </select>
         <input className="pk-input" inputMode="numeric" placeholder="Lägenhetsnummer" value={apt} onChange={(e) => setApt(normalizeApartmentNumber(e.target.value))} />
         <input className="pk-input" inputMode="numeric" placeholder={`Trappa, ${TRAPPA_PLACEHOLDER.toLowerCase()}`} value={trappa} onChange={(e) => setTrappa(normalizeTrappa(e.target.value))} />

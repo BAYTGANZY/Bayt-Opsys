@@ -343,6 +343,8 @@ Deno.serve(async (req) => {
 
     if (!propertyId) return json({ error: "Välj förening." }, 400);
     if (!(kind in KIND_LABEL)) return json({ error: "Välj typ av plats." }, 400);
+    // Föreningen har inga garageplatser — den publika anmälan tar bara emot parkering.
+    if (kind !== "parkering") return json({ error: "Vi har bara parkeringsplatser." }, 400);
     if (!apartmentNumber) return json({ error: "Ange lägenhetsnummer (siffror)." }, 400);
     if (!trappa) return json({ error: "Ange trappa (siffror)." }, 400);
     if (!name) return json({ error: "Ange ditt namn." }, 400);
