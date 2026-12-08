@@ -158,7 +158,9 @@ function NyAnsokan({ presetProperty }: { presetProperty: string }) {
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ reference: string } | null>(null);
+  const [done, setDone] = useState<{ reference: string; confirmationSent: boolean } | null>(null);
+  // Formuläret är långt — efter att ha tryckt Skicka står man längst ned. Bekräftelsen ska synas direkt.
+  useEffect(() => { if (done) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }); }, [done]);
 
   const { data: properties = [] } = useQuery({
     queryKey: ["public-properties-min"],
@@ -216,7 +218,7 @@ function NyAnsokan({ presetProperty }: { presetProperty: string }) {
       });
       if (fnError) throw fnError;
       if (data?.error) throw new Error(data.error);
-      setDone({ reference: String(data?.reference ?? "") });
+      setDone({ reference: String(data?.reference ?? ""), confirmationSent: data?.confirmation_sent !== false });
     } catch (err) {
       setError(await errorMessage(err, "Något gick fel. Försök igen eller kontakta styrelsen."));
       setSaving(false);
@@ -225,14 +227,28 @@ function NyAnsokan({ presetProperty }: { presetProperty: string }) {
 
   if (done) {
     return (
-      <Done title="Tack, din ansökan är skickad">
-        <p style={{ margin: "0 0 10px" }}>Vi har skickat den till styrelsen och ett bekräftelsemejl till {email.trim()}. Du får svar via e-post när styrelsen har beslutat.</p>
-        {done.reference && (
-          <p style={{ margin: 0 }}>
-            Ärendenummer: <strong style={{ color: C.text }}>{done.reference}</strong>
-          </p>
-        )}
-      </Done>
+      <Shell>
+        <div role="status" style={{ ...cardStyle, textAlign: "center", padding: "36px 24px", gap: 16 }}>
+          <div aria-hidden style={{ width: 72, height: 72, borderRadius: "50%", background: C.primary, color: "#fff", fontSize: 40, lineHeight: "72px", margin: "0 auto" }}>✓</div>
+          <h1 style={{ ...h2Style, fontSize: 26, margin: 0 }}>Din ansökan är skickad</h1>
+          <p style={{ margin: 0, fontSize: 16, color: C.text, lineHeight: 1.5 }}>Styrelsen har fått den. Du behöver inte göra något mer.</p>
+          {done.reference && (
+            <div style={{ background: "#F3F9F1", border: "1px solid #CFE7C6", borderRadius: 12, padding: "12px 16px" }}>
+              <div style={{ fontSize: 13, color: C.secondary }}>Ditt ärendenummer</div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: C.text, letterSpacing: "0.02em" }}>{done.reference}</div>
+            </div>
+          )}
+          <div style={{ textAlign: "left", fontSize: 15, color: C.secondary, lineHeight: 1.6 }}>
+            <strong style={{ color: C.text }}>Så går det härnäst</strong>
+            <ol style={{ margin: "6px 0 0", paddingLeft: 22 }}>
+              <li>{done.confirmationSent ? <>Ett bekräftelsemejl är på väg till <strong style={{ color: C.text }}>{email.trim()}</strong>. Kolla även skräpposten.</> : <>Vi kunde inte skicka något bekräftelsemejl till <strong style={{ color: C.text }}>{email.trim()}</strong>. Spara ärendenumret ovan.</>}</li>
+              <li>Styrelsen går igenom ansökan.</li>
+              <li>Du får svar via e-post när styrelsen har beslutat. Du kan behöva komplettera, och då får du ett mejl om det.</li>
+            </ol>
+          </div>
+          <p style={{ margin: 0, fontSize: 13.5, color: C.secondary }}>Skicka inte in ansökan igen — det kan bara finnas en ansökan per bostad och period.</p>
+        </div>
+      </Shell>
     );
   }
 
@@ -341,7 +357,7 @@ function NyAnsokan({ presetProperty }: { presetProperty: string }) {
           <span>Jag godkänner att uppgifterna hanteras av styrelsen och BAYT för att handlägga ansökan, och att jag får svar via e-post.</span>
         </label>
 
-        {error && <div style={{ color: C.error, fontSize: 14.5, lineHeight: 1.5 }}>{error}</div>}
+        {error && <div role="alert" style={{ color: "#8B1A1A", background: "#FEF2F2", border: "1px solid #F5C2C2", borderRadius: 10, padding: "10px 14px", fontSize: 15, lineHeight: 1.5, fontWeight: 500 }}>{error}</div>}
         <button type="submit" style={btnStyle(saving)} disabled={saving}>
           {saving ? "Skickar …" : "Skicka ansökan"}
         </button>

@@ -214,6 +214,23 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null);
     const id = String(body?.id ?? "");
+
+    // Ta bort en ansökan (t.ex. dubbletter): bara admin. Bilagorna raderas ur lagringen och uthyrningen i registret
+    // — om ansökan redan godkänts och lagts in där — lämnas orörd.
+    if (String(body?.action ?? "") === "delete") {
+      if (role !== "admin") return json({ error: "Bara admin kan ta bort ansökningar." }, 403);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Ogiltigt ärende." }, 400);
+      const exists = await db.from("sublet_applications").select("id").eq("id", id).maybeSingle();
+      if (!exists.data) return json({ error: "Ansökan finns inte längre." }, 404);
+      const fl = await db.from("sublet_application_files").select("file_path").eq("application_id", id);
+      const paths = ((fl.data ?? []) as Array<{ file_path: string }>).map((f) => f.file_path).filter(Boolean);
+      if (paths.length > 0) await db.storage.from("sublet-applications").remove(paths);
+      await db.from("sublet_application_files").delete().eq("application_id", id);
+      const del = await db.from("sublet_applications").delete().eq("id", id).select("id");
+      if (del.error || !del.data || del.data.length === 0) throw new Error(del.error?.message ?? "Ansökan kunde inte tas bort.");
+      return json({ success: true, deleted: true }, 200);
+    }
+
     const decision = String(body?.decision ?? "") as Decision;
     const note = String(body?.note ?? "").trim().slice(0, 2000);
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Ogiltigt ärende." }, 400);
