@@ -416,6 +416,18 @@ Deno.serve(async (req) => {
     const property = prop.data as { id: string; name: string } | null;
     if (!property) return json({ error: "Föreningen hittades inte." }, 404);
 
+    // En ansökan per bostad och period: finns det redan en ansökan (som inte nekats) för samma lägenhet + trappa vars
+    // period överlappar, tas inte en ny emot. Svaret nämner aldrig vem som ansökt eller lämnar någon länk.
+    const clash = await db.from("sublet_applications").select("id", { count: "exact", head: true })
+      .eq("property_id", propertyId).eq("apartment_number", apartmentNumber).eq("trappa", trappa)
+      .neq("status", "nekad").lte("start_date", String(endDate)).gte("end_date", String(startDate));
+    if ((clash.count ?? 0) > 0) {
+      return json({
+        error: `Det finns redan en ansökan för lägenhet ${apartmentNumber} (trappa ${trappa}) som gäller samma period. Det kan bara finnas en ansökan per bostad och period, så du behöver inte skicka in en ny. Kontakta styrelsen om du vill ändra eller komplettera den.`,
+        code: "duplicate",
+      }, 409);
+    }
+
     // Enkel broms mot spam: högst fem ansökningar per adress och dygn.
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const recent = await db.from("sublet_applications").select("id", { count: "exact", head: true }).eq("applicant_email", applicantEmail).gte("created_at", since);

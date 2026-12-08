@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { SubletLetterhead, fetchLetterhead } from "@/components/SubletLetterhead";
 import { printSubletApplication } from "@/lib/andrahand-print";
+import { useAuth } from "@/lib/auth";
+import { confirmDialog } from "@/components/ConfirmDialog";
 
 const INK = "#0D2B1E";
 const GREEN = "#3D8A30";
@@ -223,6 +225,27 @@ function AppCard({ a, files, clashes, propertyName, onDecided }: { a: App; files
   const [choice, setChoice] = useState<Decision | null>(null);
   const st = STATUS[a.status];
   const canDecide = a.status === "ny" || a.status === "komplettering";
+  const { profile } = useAuth();
+  const isAdmin = profile?.role === "admin";
+
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke("decide-andrahand", { body: { id: a.id, action: "delete" } });
+      if (error) throw new Error(await errorMessage(error, "Ansökan kunde inte tas bort."));
+      if (data?.error) throw new Error(String(data.error));
+    },
+    onSuccess: () => { toast.success(`Ansökan ${a.reference} är borttagen`); onDecided(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const askRemove = async () => {
+    const ok = await confirmDialog({
+      title: `Ta bort ansökan ${a.reference}?`,
+      message: `Lgh ${a.apartment_number}${a.trappa ? `, trappa ${a.trappa}` : ""} (${a.applicant_name}) tas bort tillsammans med bilagorna. Det går inte att ångra och sökanden får inget mejl.${a.status === "godkand" ? " Uthyrningen som lades in i registret när ansökan godkändes tas inte bort." : ""}`,
+      confirmLabel: "Ta bort",
+      danger: true,
+    });
+    if (ok) remove.mutate();
+  };
 
   const decide = useMutation({
     mutationFn: async (decision: Decision) => {
@@ -282,6 +305,11 @@ function AppCard({ a, files, clashes, propertyName, onDecided }: { a: App; files
         >
           Skriv ut
         </button>
+        {isAdmin && (
+          <button type="button" className="no-print" disabled={remove.isPending} style={{ ...btn("plain"), height: 30, fontSize: 13, color: HOT, borderColor: HOT }} onClick={askRemove}>
+            {remove.isPending ? "Tar bort…" : "Ta bort"}
+          </button>
+        )}
       </div>
       {clashes.length > 0 && (
         <div style={{ background: "#FFF4E5", border: "1px solid #F6D9A8", color: "#B45309", borderRadius: 8, padding: "6px 10px", fontSize: 13.5, fontWeight: 600 }}>
