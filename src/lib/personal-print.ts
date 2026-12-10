@@ -50,27 +50,27 @@ const row = (k: string, v: unknown) => `<tr><th>${esc(k)}</th><td>${v === null |
 const CONTRACT_CSS = `
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4; margin: 0; }
-  body { font: 12px/1.55 Inter, Arial, sans-serif; }
-  .c-top { background: #0D2B1E; color: #fff; padding: 22px 18mm 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid #5CB84A; }
+  body { font: 11px/1.4 Inter, Arial, sans-serif; }
+  .c-top { background: #0D2B1E; color: #fff; padding: 12px 16mm 10px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 4px solid #5CB84A; }
   .c-top img { max-height: 46px; max-width: 150px; background: #fff; padding: 4px 6px; border-radius: 6px; }
-  .c-brand { font: 700 24px Outfit, Arial, sans-serif; letter-spacing: .02em; }
+  .c-brand { font: 700 20px Outfit, Arial, sans-serif; letter-spacing: .02em; }
   .c-brand small { display: block; font: 500 11px Inter, Arial, sans-serif; opacity: .75; letter-spacing: 0; margin-top: 2px; }
   .c-co { text-align: right; font-size: 10.5px; line-height: 1.45; opacity: .9; }
-  .c-body { padding: 20px 18mm 14mm; }
-  .c-title { font: 700 26px Outfit, Arial, sans-serif; color: #0D2B1E; margin: 0; }
-  .c-sub { color: #6B7280; font-size: 11px; margin: 4px 0 18px; }
-  .c-sec { margin: 0 0 14px; page-break-inside: avoid; }
-  .c-sec h3 { display: flex; align-items: center; gap: 8px; font: 700 13px Outfit, Arial, sans-serif; color: #0D2B1E; margin: 0 0 6px; padding-bottom: 5px; border-bottom: 1px solid #D9E4D5; }
+  .c-body { padding: 12px 16mm 0; }
+  .c-title { font: 700 21px Outfit, Arial, sans-serif; color: #0D2B1E; margin: 0; }
+  .c-sub { color: #6B7280; font-size: 11px; margin: 2px 0 10px; }
+  .c-sec { margin: 0 0 8px; page-break-inside: avoid; }
+  .c-sec h3 { display: flex; align-items: center; gap: 8px; font: 700 12px Outfit, Arial, sans-serif; color: #0D2B1E; margin: 0 0 3px; padding-bottom: 3px; border-bottom: 1px solid #D9E4D5; }
   .c-sec h3 span { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #5CB84A; color: #fff; font-size: 11px; text-align: center; line-height: 20px; }
-  .c-sec table.kv th { width: 32%; font-size: 11.5px; color: #6B7280; padding: 3px 8px 3px 28px; }
-  .c-sec table.kv td { padding: 3px 0; font-weight: 600; }
-  .c-note { margin: 4px 0 0; padding: 9px 12px; background: #F0F7EE; border-left: 3px solid #5CB84A; font-size: 10.5px; color: #3F4A44; border-radius: 0 6px 6px 0; }
-  .c-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; page-break-inside: avoid; }
-  .c-sign .box { min-height: 74px; border-bottom: 1px solid #111; position: relative; }
+  .c-sec table.kv th { width: 32%; font-size: 10.5px; color: #6B7280; padding: 1.5px 8px 1.5px 28px; }
+  .c-sec table.kv td { padding: 1.5px 0; font-weight: 600; }
+  .c-note { margin: 2px 0 0; padding: 6px 10px; background: #F0F7EE; border-left: 3px solid #5CB84A; font-size: 9.5px; color: #3F4A44; border-radius: 0 6px 6px 0; }
+  .c-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 14px; page-break-inside: avoid; }
+  .c-sign .box { min-height: 56px; border-bottom: 1px solid #111; position: relative; }
   .c-sign .box i { position: absolute; left: 0; top: 0; font: normal 10px Inter, Arial, sans-serif; color: #6B7280; }
   .c-sign .who { margin-top: 5px; font-size: 11px; color: #111; }
   .c-sign .who b { display: block; font-size: 12px; }
-  .c-foot { position: fixed; left: 18mm; right: 18mm; bottom: 8mm; display: flex; justify-content: space-between; font-size: 9.5px; color: #9CA3AF; border-top: 1px solid #E5E7EB; padding-top: 4px; }
+  .c-foot { position: fixed; left: 16mm; right: 16mm; bottom: 6mm; display: flex; justify-content: space-between; font-size: 9.5px; color: #9CA3AF; border-top: 1px solid #E5E7EB; padding-top: 4px; }
 `;
 
 /** Anställningsavtal för underskrift för hand. Mallen är ett utkast — låt en jurist/kollektivavtalet granska den. */
@@ -92,7 +92,7 @@ ${sec(3, "Arbetstid, lön och semester", `${row("Arbetstid", e.hours_per_week ==
 ${sec(4, "Villkor i övrigt", `${row("Uppsägningstid", e.notice_period || "Enligt lag (LAS) och eventuellt kollektivavtal")}${row("Kollektivavtal", e.collective_agreement || "Inget kollektivavtal tillämpas")}${row("Försäkringar / pension", e.insurance)}${row("Tidrapportering", "Arbetstiden registreras i BAYT:s plattform genom in- och utstämpling")}`)}
 ${e.contract_notes && e.contract_notes.trim() ? sec(5, "Övrigt", row("Anteckningar", e.contract_notes)) : ""}
 <div class="c-note"><b>Personuppgifter.</b> Arbetsgivaren behandlar arbetstagarens personuppgifter för att administrera anställningen, löneutbetalning och tidrapportering. Närmare information lämnas av arbetsgivaren.</div>
-<p style="margin:14px 0 0">Detta avtal är upprättat i två exemplar, varav parterna tagit var sitt.</p>
+<p style="margin:8px 0 0">Detta avtal är upprättat i två exemplar, varav parterna tagit var sitt.</p>
 <div class="c-sign">
 <div><div class="box"><i>Ort och datum</i></div><div class="who"><b>Arbetsgivare</b>${esc(coName)}</div></div>
 <div><div class="box"><i>Ort och datum</i></div><div class="who"><b>Arbetstagare</b>${esc(e.full_name)}</div></div>
