@@ -5,6 +5,7 @@ import { Notification03Icon, Alert02Icon, Chatting01Icon } from "@hugeicons/core
 import { useAkutIssues } from "@/components/AkutWatcher";
 import { useSubletNotifications } from "@/hooks/useSubletNotifications";
 import { useLaundryNotifications } from "@/hooks/useLaundryNotifications";
+import { useStampNotifications } from "@/hooks/useStampNotifications";
 import { useFeedbackNotifications } from "@/hooks/useFeedbackNotifications";
 import { useArendeNotifications, type ArendeNotification } from "@/hooks/useArendeNotifications";
 import {
@@ -92,6 +93,7 @@ export function NotificationBell({ isMobile }: { isMobile: boolean }) {
   const arende = useArendeNotifications();
   const sublet = useSubletNotifications();
   const laundry = useLaundryNotifications();
+  const stamps = useStampNotifications();
   const feedback = useFeedbackNotifications();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -316,6 +318,28 @@ export function NotificationBell({ isMobile }: { isMobile: boolean }) {
               </button>
             ))}
 
+            {stamps.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className="bayt-notif-row"
+                style={{ borderLeft: `3px solid ${n.kind === "in" ? C.green : "#6B7280"}` }}
+                onClick={() => {
+                  setOpen(false);
+                  navigate({ to: "/personal" as never });
+                }}
+              >
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: C.text }}>
+                    {n.name} stämplade {n.kind === "in" ? "in" : "ut"}
+                  </span>
+                  <span className="bayt-notif-preview" style={{ color: C.text }}>
+                    {n.detail}
+                  </span>
+                </span>
+              </button>
+            ))}
+
             {laundry.map((n) => (
               <button
                 key={n.id}
@@ -496,7 +520,7 @@ export function NotificationBell({ isMobile }: { isMobile: boolean }) {
               );
             })}
 
-            {akut.length === 0 && sublet.length === 0 && laundry.length === 0 && feedback.length === 0 && items.length === 0 && arende.items.length === 0 && (
+            {akut.length === 0 && stamps.length === 0 && sublet.length === 0 && laundry.length === 0 && feedback.length === 0 && items.length === 0 && arende.items.length === 0 && (
               <div style={{ padding: "36px 20px", textAlign: "center" }}>
                 <HugeiconsIcon icon={Notification03Icon} size={24} color={C.muted} />
                 <div style={{ marginTop: 8, fontSize: 13, color: C.secondary }}>Inga notiser</div>

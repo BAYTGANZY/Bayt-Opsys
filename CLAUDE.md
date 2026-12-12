@@ -411,6 +411,8 @@ Klientkrav: BAYT ska hålla koll på sina anställdas arbetstider — personalre
 
 - **Schemat i /stampla grupperas per vecka (2026-12-01):** en vecko-rubrik ("Vecka 49 · 30 nov – 6 dec", `isoWeek` ur `personal.ts`) före varje veckas pass, och varje pass visar veckodag + datum stort till vänster.
 
+- **Stämpelklockan i admin, notiser och sammanfattning (2026-12-12):** En admin som inte är inlagd som anställd ser på `/stampla` ett live-läge (`PersonalIdag`, samma som Personal → Översikt) i stället för bara en varning. `useStampNotifications` (admin-only, pollar var 30:e s, ingen ny Realtime-publikation) ger en toast när någon stämplar in/ut och rader i klockan (senaste 12 h, räknas inte i märket). Efter utstämpling visar `/stampla` ett blad "Bra jobbat" med passets tider, arbetad tid och veckans total (läses efter RPC:n; ett läsfel stör aldrig utstämplingen). Hem-vyn har en veckoflik-ruta ("Denna vecka"). **Inte byggt:** mobilnotis (push) eller mejl vid stämpling — bara i appen.
+
 ## Tidrapport per ärende + avtal per förening (2026-12-01) — del 1–2 av BAYT:s egen fakturering
 Klientkrav: personalen rapporterar tid direkt på felanmälan/besiktning/projekt, avtalet per förening visar vad som ingår och vad som debiteras extra, och (del 3, **inte byggd än**) en egen faktureringssida ersätter Billflip.
 - **SQL: `supabase-functions/tidrapport-avtal.sql`, körs för hand.** Tabeller `property_contracts`, `property_contract_prices`, `work_time_entries`. **Heter `work_time_entries`, inte `time_entries`** — den senare är de anställdas in-/utstämpling.

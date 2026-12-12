@@ -6,7 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { sanitizeStorageName } from "@/lib/storage";
 import { PersonAvatar } from "@/components/personal/ui";
-import { type Employee, type Shift, type TimeEntry, addDays, dateTime, dayLabel, employmentLabel, longDate, fmtDur, hm, isMissingTable, isoWeek, minutesBetween, workedMinutes } from "@/lib/personal";
+import { PersonalIdag } from "@/components/personal/PersonalIdag";
+import { type Employee, type Shift, type TimeEntry, addDays, dateTime, dayLabel, employmentLabel, longDate, fmtDur, hm, isMissingTable, isoWeek, mondayOf, minutesBetween, workedMinutes } from "@/lib/personal";
 
 /**
  * /stampla — den anställdas egen sida: en stor knapp för att checka in och ut, dagens schema och månadens tider.
@@ -79,6 +80,7 @@ function StamplaPage() {
   const [h, setH] = useState("0");
   const [m, setM] = useState("30");
   const [note, setNote] = useState("");
+  const [summary, setSummary] = useState<{ inAt: string; outAt: string; worked: number; week: number; place: string | null } | null>(null);
 
   const empQ = useQuery({
     queryKey: ["stampla-employee", user?.id],
@@ -93,6 +95,16 @@ function StamplaPage() {
     },
   });
   const eid = empQ.data?.id;
+  const isAdmin = profile?.role === "admin";
+  const allEmpQ = useQuery({
+    queryKey: ["stampla-all-employees"],
+    enabled: !!user && isAdmin && empQ.isSuccess && !empQ.data,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("employees").select("*").eq("active", true).order("full_name");
+      if (error) throw error;
+      return (data ?? []) as Employee[];
+    },
+  });
 
   const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
   const entriesQ = useQuery({
@@ -169,8 +181,18 @@ function StamplaPage() {
       const { error } = await supabase.rpc("stampla_ut", { p_overtime_minutes: mins, p_note: note });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Du är utcheckad. Tack!");
+      // Sammanfattning av passet som just avslutades. Läsfel får aldrig störa utstämplingen.
+      try {
+        const wk = mondayOf(new Date()).toISOString();
+        const { data } = await supabase.from("time_entries").select("*").eq("employee_id", eid!).gte("clock_in", wk).order("clock_in", { ascending: false });
+        const rows = (data ?? []) as TimeEntry[];
+        const last = rows.find((r) => r.clock_out);
+        if (last && last.clock_out) {
+          setSummary({ inAt: last.clock_in, outAt: last.clock_out, worked: workedMinutes(last), week: rows.reduce((a, r) => a + workedMinutes(r), 0), place: last.property_id ? (propsQ.data ?? {})[last.property_id] ?? null : null });
+        }
+      } catch { /* sammanfattningen är en bonus */ }
       setOvertime(false);
       setNote("");
       setH("0");
@@ -193,10 +215,17 @@ function StamplaPage() {
     return (
       <Wrap>
         {profile?.role === "admin" ? (
-          <Notice>
-            Det här är de anställdas stämplingssida, och du är inte inlagd som anställd. Personalregistret, schemat och meddelandet att skicka till nya anställda finns under{" "}
-            <Link to="/personal" style={{ color: "inherit", fontWeight: 700, textDecoration: "underline" }}>Personal &amp; tid</Link> (fliken Anställda).
-          </Notice>
+          <>
+            <div style={{ fontFamily: "Outfit, sans-serif", fontSize: 24, fontWeight: 700, color: C.ink, marginBottom: 4 }}>Stämpelklockan</div>
+            <div style={{ color: C.muted, fontSize: 14, marginBottom: 14 }}>Så här ser det ut just nu. De anställda stämplar på den här sidan i sina mobiler.</div>
+            {allEmpQ.data && allEmpQ.data.length > 0 ? <PersonalIdag employees={allEmpQ.data} /> : allEmpQ.isLoading ? <p style={{ color: C.muted }}>Laddar …</p> : null}
+            <div style={{ marginTop: 14 }}>
+              <Notice>
+                Du är inte inlagd som anställd, så du har ingen egen stämpling. Personalregistret, schemat och meddelandet till nya anställda finns under{" "}
+                <Link to="/personal" style={{ color: "inherit", fontWeight: 700, textDecoration: "underline" }}>Personal &amp; tid</Link>.
+              </Notice>
+            </div>
+          </>
         ) : (
           <Notice>Ditt konto är inte kopplat till någon anställd. Be admin lägga in dig under Personal (med samma e-postadress som du loggar in med).</Notice>
         )}
@@ -212,6 +241,8 @@ function StamplaPage() {
   const nextShift = shifts.find((s) => new Date(s.ends_at).getTime() > now);
   const activeShift = open?.shift_id ? shifts.find((s) => s.id === open.shift_id) : undefined;
   const monthMin = entries.reduce((a, e) => a + workedMinutes(e, now), 0);
+  const weekStart = mondayOf(new Date(now)).getTime();
+  const weekMin = entries.filter((e) => new Date(e.clock_in).getTime() >= weekStart).reduce((a, e) => a + workedMinutes(e, now), 0);
   const sinceMin = open ? minutesBetween(open.clock_in, new Date(now).toISOString()) : 0;
   const late = !open && nextShift && new Date(nextShift.starts_at).getTime() < now - 10 * 60_000 && new Date(nextShift.ends_at).getTime() > now;
 
@@ -237,6 +268,21 @@ function StamplaPage() {
 
   return (
     <Wrap>
+      {summary && (
+        <div role="dialog" aria-label="Ditt pass" onClick={() => setSummary(null)} style={{ position: "fixed", inset: 0, background: "rgba(13,43,30,.55)", zIndex: 50, display: "flex", alignItems: "flex-end", justifyContent: "center", padding: 12 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: C.card, color: C.ink, width: "100%", maxWidth: 480, borderRadius: 24, padding: "24px 20px 20px", textAlign: "center" }}>
+            <div style={{ width: 56, height: 56, borderRadius: "50%", background: C.accent, color: "#fff", fontSize: 30, lineHeight: "56px", margin: "0 auto 10px" }}>✓</div>
+            <div style={{ fontFamily: "Outfit, sans-serif", fontSize: 24, fontWeight: 700 }}>Bra jobbat, {first}!</div>
+            <div style={{ color: C.muted, fontSize: 14, margin: "2px 0 16px" }}>{dayLabel(summary.inAt)}{summary.place ? ` · ${summary.place}` : ""}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+              <div style={{ background: C.soft, borderRadius: 14, padding: "10px 4px" }}><div style={{ fontFamily: "Outfit, sans-serif", fontSize: 17, fontWeight: 700 }}>{hm(summary.inAt)}–{hm(summary.outAt)}</div><div style={{ fontSize: 12, color: C.muted }}>pass</div></div>
+              <div style={{ background: C.soft, borderRadius: 14, padding: "10px 4px" }}><div style={{ fontFamily: "Outfit, sans-serif", fontSize: 17, fontWeight: 700 }}>{fmtDur(summary.worked)}</div><div style={{ fontSize: 12, color: C.muted }}>arbetat</div></div>
+              <div style={{ background: C.soft, borderRadius: 14, padding: "10px 4px" }}><div style={{ fontFamily: "Outfit, sans-serif", fontSize: 17, fontWeight: 700 }}>{fmtDur(summary.week)}</div><div style={{ fontSize: 12, color: C.muted }}>denna vecka</div></div>
+            </div>
+            <button type="button" onClick={() => setSummary(null)} style={{ marginTop: 16, width: "100%", height: 48, borderRadius: 999, border: "none", background: C.hero2, color: "#fff", font: "inherit", fontSize: 16, fontWeight: 700 }}>Stäng</button>
+          </div>
+        </div>
+      )}
       {/* Topp */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <PersonAvatar url={profile?.avatar_url} name={empQ.data.full_name} size={48} />
@@ -309,7 +355,7 @@ function StamplaPage() {
           {/* Siffror */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
             <Tile label="Arbetat i månaden" value={fmtDur(monthMin)} sub={monthTarget ? `av ${fmtDur(monthTarget)}` : "denna månad"} />
-            <Tile label="Kommande pass" value={String(upcoming.length)} sub="närmaste 2 veckorna" />
+            <Tile label="Denna vecka" value={fmtDur(weekMin)} sub={`vecka ${isoWeek(new Date(now))}`} />
           </div>
 
           {/* Dagens pass / nästa pass */}
